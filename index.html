@@ -3,203 +3,288 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BrickRadar — Le Waze des prix LEGO en magasin</title>
+  <title>BrickRadar — Le radar communautaire des prix LEGO en magasin</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <!-- Scanner de code-barres réel via caméra -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <!-- Client Supabase pour base de données multi-utilisateurs gratuite -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #f3f4f6;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
       -webkit-tap-highlight-color: transparent;
     }
-    .lego-card {
-      box-shadow: 0 3px 0 #d1d5db;
+    .hero-gradient {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #b91c1c 100%);
     }
-    .btn-yellow {
-      background-color: #ffcf00;
-      color: #111827;
-      box-shadow: 0 4px 0 #d97706;
+    .card-elevated {
+      background: #ffffff;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
-    .btn-yellow:active {
-      transform: translateY(2px);
-      box-shadow: 0 2px 0 #d97706;
+    .card-elevated:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 32px -6px rgba(15, 23, 42, 0.1);
     }
-    .btn-red {
-      background-color: #e3000b;
+    .btn-primary-amber {
+      background: linear-gradient(135deg, #facc15 0%, #f59e0b 100%);
+      color: #0f172a;
+      box-shadow: 0 10px 20px -5px rgba(245, 158, 11, 0.45);
+      transition: all 0.2s ease;
+    }
+    .btn-primary-amber:active {
+      transform: scale(0.97);
+    }
+    .btn-primary-red {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
       color: #ffffff;
-      box-shadow: 0 4px 0 #991b1b;
+      box-shadow: 0 8px 18px -4px rgba(220, 38, 38, 0.4);
+      transition: all 0.2s ease;
     }
-    .btn-red:active {
-      transform: translateY(2px);
-      box-shadow: 0 2px 0 #991b1b;
+    .btn-primary-red:active {
+      transform: scale(0.98);
     }
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
   </style>
 </head>
-<body class="pb-28 text-gray-900">
+<body class="pb-28 antialiased selection:bg-amber-200">
 
-  <!-- HEADER -->
-  <header class="sticky top-0 z-40 bg-[#e3000b] text-white shadow-md">
-    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-lg bg-[#ffcf00] text-gray-900 flex items-center justify-center font-black text-lg shadow">
-          <i class="fa-solid fa-cubes"></i>
+  <!-- EN-TÊTE MODERNE -->
+  <header class="hero-gradient text-white sticky top-0 z-40 shadow-lg">
+    <div class="max-w-3xl mx-auto px-4 pt-3.5 pb-4 space-y-3.5">
+      <!-- Ligne supérieure : Logo + Localisation + Profil -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 flex items-center justify-center font-extrabold text-xl shadow-md">
+            <i class="fa-solid fa-cubes"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-extrabold text-lg tracking-tight leading-none">BrickRadar</h1>
+              <span class="text-[10px] font-bold uppercase tracking-wider bg-white/15 text-amber-300 px-2 py-0.5 rounded-full">Live</span>
+            </div>
+            <p class="text-xs text-slate-300 mt-0.5">Les vrais prix LEGO en rayon, par les fans</p>
+          </div>
         </div>
-        <div>
-          <h1 class="font-black text-lg leading-none tracking-tight">BrickRadar</h1>
-          <p class="text-[11px] text-red-100 font-medium">100% Participatif • En rayon</p>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openModal('location-modal')" class="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full text-xs font-semibold transition">
+            <i class="fa-solid fa-location-dot text-amber-400"></i>
+            <span id="current-city-label" class="max-w-[115px] truncate">Avallon • 25 km</span>
+          </button>
+
+          <button onclick="openModal('profile-modal')" title="Mon pseudo" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-xs font-bold text-amber-300 transition">
+            <i class="fa-solid fa-user"></i>
+          </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <!-- Bouton Pseudo / Profil -->
-        <button onclick="openModal('profile-modal')" class="bg-red-800/70 hover:bg-red-800 px-2.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-user text-[#ffcf00]"></i>
-          <span id="header-username" class="max-w-[75px] truncate">Chasseur</span>
-        </button>
-
-        <!-- Bouton GPS / Ville -->
-        <button onclick="openModal('location-modal')" class="flex items-center gap-1.5 bg-red-800/70 hover:bg-red-800 px-3 py-1.5 rounded-full text-xs font-semibold">
-          <i class="fa-solid fa-location-dot text-[#ffcf00]"></i>
-          <span id="current-city-label">Avallon (25 km)</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Barre de recherche + Scanner caméra réel -->
-    <div class="max-w-2xl mx-auto px-4 pb-3">
+      <!-- Barre de recherche & Scanner -->
       <div class="relative flex items-center">
-        <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-gray-400"></i>
+        <i class="fa-solid fa-magnifying-glass absolute left-4 text-slate-400 text-sm"></i>
         <input
           type="text"
           id="search-input"
           oninput="renderFeed()"
-          placeholder="Rechercher un n° de set (ex: 75375), magasin, ville..."
-          class="w-full pl-10 pr-12 py-2.5 rounded-xl bg-white text-gray-900 text-sm font-medium placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#ffcf00]"
+          placeholder="Chercher un set (ex: 75375, Ferrari, Poudlard) ou un magasin..."
+          class="w-full pl-11 pr-14 py-3 rounded-2xl bg-white text-slate-900 text-sm font-medium placeholder-slate-400 shadow-inner focus:outline-none focus:ring-2 focus:ring-amber-400"
         />
-        <button onclick="startBarcodeScanner()" title="Scanner le code-barres avec la caméra" class="absolute right-2 bg-gray-900 hover:bg-gray-800 text-[#ffcf00] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1">
-          <i class="fa-solid fa-barcode text-base"></i>
+        <button onclick="startBarcodeScanner(false)" title="Scanner un code-barres" class="absolute right-2 bg-slate-900 hover:bg-slate-800 text-amber-400 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-barcode text-sm"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- STATUT MAGASINS & BASE DE DONNÉES -->
-  <section class="max-w-2xl mx-auto px-4 pt-3 space-y-2">
-    <div class="bg-white rounded-xl p-3 border border-gray-200 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-store"></i>
+  <!-- BANDEAU INFO MAGASINS & CATALOGUE -->
+  <section class="max-w-3xl mx-auto px-4 pt-4">
+    <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+          <i class="fa-solid fa-store text-base"></i>
         </div>
-        <div class="truncate">
-          <p id="stores-count-text" class="text-xs font-bold text-gray-800 truncate">Détection des vrais magasins...</p>
-          <p id="stores-subtext" class="text-[11px] text-gray-500 truncate">OpenStreetMap • Cliquez sur GPS pour votre position</p>
+        <div class="min-w-0">
+          <p id="stores-count-text" class="text-xs font-bold text-slate-800 truncate">Détection des magasins proches...</p>
+          <p id="stores-subtext" class="text-[11px] text-slate-500 truncate mt-0.5">Base libre : publiez n'importe quel numéro de set LEGO</p>
         </div>
       </div>
-      <button onclick="useRealGPS()" class="shrink-0 bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5">
-        <i class="fa-solid fa-crosshairs text-[#ffcf00]"></i>
+      <button onclick="useRealGPS()" class="shrink-0 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition shadow-sm">
+        <i class="fa-solid fa-location-crosshairs text-amber-400"></i>
         <span>GPS</span>
       </button>
     </div>
   </section>
 
-  <!-- ONGLETS DE TRI -->
-  <nav class="max-w-2xl mx-auto px-4 pt-3 pb-1 overflow-x-auto no-scrollbar flex items-center justify-between gap-2">
-    <div class="flex gap-2">
-      <button onclick="setSortMode('recent', this)" class="sort-pill bg-gray-900 text-white px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Récents</button>
-      <button onclick="setSortMode('discount', this)" class="sort-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Meilleures promos</button>
-      <button onclick="setSortMode('nearby', this)" class="sort-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Plus proches</button>
+  <!-- FILTRES DE TRI & GAMMES -->
+  <section class="max-w-3xl mx-auto px-4 pt-3.5 space-y-2.5">
+    <!-- Tris -->
+    <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+      <div class="flex items-center gap-2">
+        <button onclick="setSortMode('recent', this)" class="sort-pill bg-slate-900 text-white px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 shadow-sm">Plus récents</button>
+        <button onclick="setSortMode('discount', this)" class="sort-pill bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 hover:bg-slate-50">Meilleures remises</button>
+        <button onclick="setSortMode('nearby', this)" class="sort-pill bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 hover:bg-slate-50">Plus proches</button>
+      </div>
+      <span id="db-mode-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-200/70 text-slate-600 shrink-0">Mode Local</span>
     </div>
-    <span id="db-mode-badge" class="text-[10px] font-bold px-2 py-1 rounded bg-gray-200 text-gray-600 shrink-0">Mode Local</span>
-  </nav>
 
-  <!-- FLUX PARTICIPATIF DES TROUVAILLES EN MAGASIN -->
-  <main id="feed-container" class="max-w-2xl mx-auto px-4 pt-3 space-y-3">
+    <!-- Filtres par thème -->
+    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+      <button onclick="setThemeFilter('Tous', this)" class="theme-pill bg-red-600 text-white px-3 py-1 rounded-lg text-[11px] font-bold shrink-0">Tous les sets</button>
+      <button onclick="setThemeFilter('Star Wars', this)" class="theme-pill bg-white text-slate-600 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">Star Wars</button>
+      <button onclick="setThemeFilter('Technic', this)" class="theme-pill bg-white text-slate-600 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">Technic</button>
+      <button onclick="setThemeFilter('Icons', this)" class="theme-pill bg-white text-slate-600 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">Icons</button>
+      <button onclick="setThemeFilter('Speed Champions', this)" class="theme-pill bg-white text-slate-600 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">Speed Champions</button>
+      <button onclick="setThemeFilter('Harry Potter', this)" class="theme-pill bg-white text-slate-600 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">Harry Potter</button>
+      <button onclick="setThemeFilter('City', this)" class="theme-pill bg-white text-slate-600 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">City</button>
+      <button onclick="setThemeFilter('Marvel', this)" class="theme-pill bg-white text-slate-600 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">Marvel</button>
+      <button onclick="setThemeFilter('Ninjago', this)" class="theme-pill bg-white text-slate-600 border border-slate-200 px-3 py-1 rounded-lg text-[11px] font-semibold shrink-0">Ninjago</button>
+    </div>
+  </section>
+
+  <!-- FLUX DES TROUVAILLES EN MAGASIN -->
+  <main id="feed-container" class="max-w-3xl mx-auto px-4 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
     <!-- Cartes injectées dynamiquement -->
   </main>
 
-  <!-- BOUTON FLOTTANT PRINCIPAL : PUBLIER UN BON PLAN -->
-  <div class="fixed bottom-4 inset-x-0 z-30 flex justify-center px-4 pointer-events-none">
-    <button onclick="openPublishModal()" class="pointer-events-auto btn-yellow font-black text-sm px-6 py-3.5 rounded-full flex items-center gap-2.5 shadow-xl">
-      <i class="fa-solid fa-camera text-lg"></i>
-      <span>Publier un LEGO vu en magasin</span>
+  <!-- BOUTON D'ACTION FLOTTANT -->
+  <div class="fixed bottom-5 inset-x-0 z-30 flex justify-center px-4 pointer-events-none">
+    <button onclick="openPublishModal()" class="pointer-events-auto btn-primary-amber font-extrabold text-sm px-6 py-4 rounded-full flex items-center gap-2.5">
+      <i class="fa-solid fa-camera text-base"></i>
+      <span>Ajouter un LEGO vu en magasin</span>
     </button>
   </div>
 
-  <!-- MODAL 1 : PUBLIER UN SET LEGO (100% PARTICIPATIF) -->
-  <div id="publish-modal" class="fixed inset-0 z-50 bg-black/65 hidden items-end sm:items-center justify-center">
-    <div class="bg-white w-full max-w-lg max-h-[94vh] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col">
-      <div class="p-4 border-b border-gray-200 flex items-center justify-between bg-[#ffcf00]">
-        <h2 class="font-black text-base text-gray-900 flex items-center gap-2">
-          <i class="fa-solid fa-plus-circle"></i>
-          <span>Ajouter un bon plan en rayon</span>
-        </h2>
-        <button onclick="closeModal('publish-modal')" class="w-8 h-8 rounded-full bg-black/10 text-gray-900 flex items-center justify-center font-bold">
+  <!-- ======================================================================= -->
+  <!-- MODAL 1 : PUBLIER N'IMPORTE QUEL SET LEGO (SAISIE LIBRE + AUTOCOMPLÉTION) -->
+  <!-- ======================================================================= -->
+  <div id="publish-modal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg max-h-[94vh] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl animate-fade-in">
+      <!-- Header modal -->
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-900 text-white">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black">
+            <i class="fa-solid fa-plus"></i>
+          </div>
+          <div>
+            <h2 class="font-extrabold text-sm leading-tight">Publier un bon plan en rayon</h2>
+            <p class="text-[11px] text-slate-400">N'importe quel numéro ou nom de set accepté</p>
+          </div>
+        </div>
+        <button onclick="closeModal('publish-modal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <form onsubmit="handlePublishSubmit(event)" class="p-4 overflow-y-auto space-y-3.5">
-        <!-- Étape 1 : Numéro du set LEGO (libre !) -->
-        <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2.5">
-          <label class="block text-xs font-black text-gray-800">1. Numéro de la boîte LEGO *</label>
-          <div class="flex gap-2">
-            <input
-              type="text"
-              id="pub-set-number"
-              required
-              pattern="[0-9]{4,7}"
-              placeholder="Ex: 75375, 42143, 10305..."
-              oninput="autoFillSetInfo(this.value)"
-              class="flex-1 p-2.5 rounded-xl border border-gray-300 text-sm font-black bg-white"
-            />
-            <button type="button" onclick="startBarcodeScanner(true)" class="bg-gray-900 text-[#ffcf00] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5">
-              <i class="fa-solid fa-barcode"></i>
-              <span>Scan</span>
-            </button>
+      <form onsubmit="handlePublishSubmit(event)" class="p-5 overflow-y-auto space-y-4">
+        <!-- Bloc 1 : Choix ou saisie libre de N'IMPORTE QUEL set LEGO -->
+        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/90 space-y-3 relative">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-extrabold text-slate-800">1. Quel set LEGO avez-vous vu ? *</label>
+            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Tous sets acceptés</span>
           </div>
 
-          <div class="grid grid-cols-3 gap-2">
-            <div class="col-span-2">
-              <label class="block text-[11px] font-bold text-gray-600 mb-0.5">Nom du set *</label>
-              <input type="text" id="pub-set-name" required placeholder="Ex: Faucon Millenium" class="w-full p-2 rounded-lg border border-gray-300 text-xs font-semibold bg-white" />
+          <!-- Recherche / Saisie numéro ou nom -->
+          <div class="relative">
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <input
+                  type="text"
+                  id="pub-set-search"
+                  required
+                  autocomplete="off"
+                  oninput="onSetInputChange(this.value)"
+                  placeholder="Tapez le n° (ex: 75375, 42172) ou le nom..."
+                  class="w-full p-3 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+              </div>
+              <button type="button" onclick="startBarcodeScanner(true)" title="Scanner le code-barres" class="bg-slate-900 hover:bg-slate-800 text-amber-400 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-barcode text-base"></i>
+                <span>Scan</span>
+              </button>
+            </div>
+
+            <!-- Liste déroulante d'autocomplétion (grande base de sets) -->
+            <div id="set-autocomplete-list" class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto z-30 divide-y divide-slate-100">
+              <!-- Suggestions injectées en JS -->
+            </div>
+          </div>
+
+          <!-- Champs détaillés du set (pré-remplis si connu, ou libres si nouveau set) -->
+          <div class="grid grid-cols-12 gap-2.5 pt-1">
+            <div class="col-span-4">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">N° Set *</label>
+              <input type="text" id="pub-set-number" required placeholder="Ex: 75375" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-extrabold bg-white" />
+            </div>
+            <div class="col-span-8">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Nom de la boîte *</label>
+              <input type="text" id="pub-set-name" required placeholder="Ex: Faucon Millenium" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Gamme / Thème</label>
+              <select id="pub-set-theme" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white">
+                <option value="Star Wars">Star Wars</option>
+                <option value="Technic">Technic</option>
+                <option value="Icons">Icons</option>
+                <option value="Speed Champions">Speed Champions</option>
+                <option value="Harry Potter">Harry Potter</option>
+                <option value="City">City</option>
+                <option value="Marvel">Marvel</option>
+                <option value="Ninjago">Ninjago</option>
+                <option value="Creator 3-en-1">Creator 3-en-1</option>
+                <option value="Ideas">Ideas</option>
+                <option value="Botanical">Botanical</option>
+                <option value="Architecture">Architecture</option>
+                <option value="Disney">Disney</option>
+                <option value="Minecraft">Minecraft</option>
+                <option value="Autre gamme">Autre gamme LEGO</option>
+              </select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-gray-600 mb-0.5">Prix officiel (€)</label>
-              <input type="number" step="0.01" id="pub-set-rrp" placeholder="84.99" class="w-full p-2 rounded-lg border border-gray-300 text-xs font-semibold bg-white" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Prix officiel LEGO (€)</label>
+              <input type="number" step="0.01" min="0" id="pub-set-rrp" placeholder="Optionnel (ex: 84.99)" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white" />
             </div>
           </div>
         </div>
 
-        <!-- Étape 2 : Vrai magasin détecté -->
+        <!-- Bloc 2 : Magasin -->
         <div>
-          <label class="block text-xs font-black text-gray-800 mb-1">2. Magasin où vous êtes *</label>
-          <select id="pub-store-select" onchange="toggleCustomStoreInput(this.value)" required class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold bg-white">
-            <!-- Rempli avec les vrais magasins OSM -->
+          <label class="block text-xs font-extrabold text-slate-800 mb-1.5">2. Dans quel magasin ? *</label>
+          <select id="pub-store-select" onchange="toggleCustomStoreInput(this.value)" required class="w-full p-3 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+            <!-- Vrais magasins OSM -->
           </select>
           <input
             type="text"
             id="pub-custom-store"
-            placeholder="Nom et ville du magasin (ex: E.Leclerc Auxerre)"
-            class="hidden mt-2 w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold bg-white"
+            placeholder="Saisissez le nom et la ville du magasin (ex: E.Leclerc Auxerre)"
+            class="hidden mt-2 w-full p-3 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
           />
         </div>
 
-        <!-- Étape 3 : Prix vu et stock -->
+        <!-- Bloc 3 : Prix & Disponibilité -->
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-black text-gray-800 mb-1">3. Prix trouvé (€) *</label>
-            <input type="number" step="0.01" min="0.5" id="pub-price" required placeholder="Ex: 59.90" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-black text-green-700" />
+            <label class="block text-xs font-extrabold text-slate-800 mb-1.5">3. Prix en magasin (€) *</label>
+            <input type="number" step="0.01" min="0.5" id="pub-price" required placeholder="Ex: 59.90" class="w-full p-3 rounded-xl border border-slate-300 text-sm font-extrabold text-emerald-700 bg-emerald-50/40" />
           </div>
           <div>
-            <label class="block text-xs font-black text-gray-800 mb-1">Condition / Stock</label>
-            <select id="pub-condition" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs font-bold bg-white">
+            <label class="block text-xs font-extrabold text-slate-800 mb-1.5">État / Offre</label>
+            <select id="pub-condition" class="w-full p-3 rounded-xl border border-slate-300 text-xs font-bold bg-white">
               <option value="direct">Prix direct • En stock</option>
               <option value="fidelite">Carte fidélité déduite</option>
               <option value="destockage">Soldes / Fin de série</option>
@@ -208,73 +293,80 @@
           </div>
         </div>
 
-        <!-- Étape 4 : Photo obligatoire -->
+        <!-- Bloc 4 : Photo obligatoire -->
         <div>
-          <label class="block text-xs font-black text-gray-800 mb-1">4. Photo de l'étiquette ou de la boîte en rayon (Obligatoire) *</label>
-          <label for="pub-photo-input" class="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 transition overflow-hidden relative">
-            <div id="pub-photo-placeholder" class="flex flex-col items-center justify-center text-center p-3">
-              <i class="fa-solid fa-camera text-2xl text-[#e3000b] mb-1"></i>
-              <p class="text-xs font-bold text-gray-800">Appuyez pour prendre la photo</p>
-              <p class="text-[10px] text-gray-500 mt-0.5">Obligatoire pour valider l'annonce auprès de la communauté</p>
+          <label class="block text-xs font-extrabold text-slate-800 mb-1.5">4. Photo de l'étiquette ou de la boîte (Obligatoire) *</label>
+          <label for="pub-photo-input" class="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-2xl cursor-pointer bg-slate-50 hover:bg-amber-50/30 transition overflow-hidden relative">
+            <div id="pub-photo-placeholder" class="flex flex-col items-center justify-center text-center p-4">
+              <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center mb-2">
+                <i class="fa-solid fa-camera text-base"></i>
+              </div>
+              <p class="text-xs font-extrabold text-slate-800">Prendre une photo en rayon</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">Obligatoire pour prouver le prix aux autres fans</p>
             </div>
-            <img id="pub-photo-preview" src="" alt="Aperçu" class="hidden w-full h-full object-cover" />
+            <img id="pub-photo-preview" src="" alt="Aperçu étiquette" class="hidden w-full h-full object-cover" />
             <input id="pub-photo-input" type="file" accept="image/*" capture="environment" onchange="processPhotoFile(event)" class="hidden" />
           </label>
         </div>
 
-        <button type="submit" id="pub-submit-btn" class="w-full btn-red font-black py-3.5 rounded-xl text-sm flex items-center justify-center gap-2">
+        <button type="submit" class="w-full btn-primary-red font-extrabold py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2">
           <i class="fa-solid fa-paper-plane"></i>
-          <span>Publier maintenant</span>
+          <span>Publier le bon plan</span>
         </button>
       </form>
     </div>
   </div>
 
-  <!-- MODAL 2 : DÉTAIL D'UNE OFFRE & COMMENTAIRES / CONFIRMATIONS -->
-  <div id="detail-modal" class="fixed inset-0 z-50 bg-black/65 hidden items-end sm:items-center justify-center">
-    <div class="bg-white w-full max-w-lg max-h-[92vh] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col">
-      <div class="p-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+  <!-- MODAL 2 : DÉTAIL D'UNE ANNONCE -->
+  <div id="detail-modal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg max-h-[92vh] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl animate-fade-in">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
         <div>
-          <span id="det-set-num" class="text-[11px] font-black px-2 py-0.5 rounded bg-gray-900 text-[#ffcf00]">#75375</span>
-          <h3 id="det-set-name" class="font-black text-base text-gray-900 mt-1">Faucon Millenium</h3>
+          <div class="flex items-center gap-2">
+            <span id="det-set-num" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-md bg-slate-900 text-amber-400">#75375</span>
+            <span id="det-set-theme" class="text-[11px] font-bold text-slate-500">Star Wars</span>
+          </div>
+          <h3 id="det-set-name" class="font-extrabold text-base text-slate-900 mt-1">Faucon Millenium</h3>
         </div>
-        <button onclick="closeModal('detail-modal')" class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center font-bold"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('detail-modal')" class="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300 flex items-center justify-center font-bold text-slate-700">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
       </div>
 
-      <div id="detail-content" class="p-4 overflow-y-auto space-y-4">
-        <!-- Injecté en JS -->
+      <div id="detail-content" class="p-5 overflow-y-auto space-y-4">
+        <!-- Injecté dynamiquement -->
       </div>
     </div>
   </div>
 
-  <!-- MODAL 3 : SCANNER CAMÉRA RÉEL -->
-  <div id="scanner-modal" class="fixed inset-0 z-50 bg-black/85 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3">
+  <!-- MODAL 3 : SCANNER CODE-BARRES -->
+  <div id="scanner-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="font-black text-sm">Scanner le code-barres LEGO</h3>
-        <button onclick="stopBarcodeScanner()" class="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+        <h3 class="font-extrabold text-sm">Scanner une boîte LEGO</h3>
+        <button onclick="stopBarcodeScanner()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-black min-h-[220px]"></div>
-      <p class="text-[11px] text-gray-500 text-center">Visez le code-barres sous ou derrière la boîte LEGO</p>
+      <div id="qr-reader" class="w-full rounded-2xl overflow-hidden bg-slate-950 min-h-[220px]"></div>
+      <p class="text-[11px] text-slate-500 text-center">Placez le code-barres de la boîte devant l'objectif</p>
     </div>
   </div>
 
   <!-- MODAL 4 : LOCALISATION -->
-  <div id="location-modal" class="fixed inset-0 z-50 bg-black/65 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl p-4 space-y-4">
+  <div id="location-modal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="font-black text-base">Ma zone de recherche</h3>
-        <button onclick="closeModal('location-modal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+        <h3 class="font-extrabold text-base">Ma zone de recherche</h3>
+        <button onclick="closeModal('location-modal')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
-      <button onclick="useRealGPS(); closeModal('location-modal');" class="w-full bg-gray-900 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2">
-        <i class="fa-solid fa-location-crosshairs text-[#ffcf00]"></i>
-        <span>Activer mon GPS maintenant</span>
+      <button onclick="useRealGPS(); closeModal('location-modal');" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-2xl text-xs flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-location-crosshairs text-amber-400"></i>
+        <span>Utiliser ma position GPS exacte</span>
       </button>
 
       <div>
-        <label class="block text-xs font-bold text-gray-700 mb-1">Ou choisir une ville :</label>
-        <select id="city-select" onchange="changePresetCity()" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold">
+        <label class="block text-xs font-bold text-slate-700 mb-1.5">Ou choisir une ville :</label>
+        <select id="city-select" onchange="changePresetCity()" class="w-full p-3 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
           <option value="47.4900,3.9083,Avallon">Avallon (89)</option>
           <option value="47.7982,3.5738,Auxerre">Auxerre (89)</option>
           <option value="47.3220,5.0415,Dijon">Dijon (21)</option>
@@ -282,644 +374,99 @@
           <option value="45.7640,4.8357,Lyon">Lyon (69)</option>
           <option value="44.8378,-0.5792,Bordeaux">Bordeaux (33)</option>
           <option value="50.6292,3.0573,Lille">Lille (59)</option>
+          <option value="43.2965,5.3698,Marseille">Marseille (13)</option>
+          <option value="47.2184,-1.5536,Nantes">Nantes (44)</option>
         </select>
       </div>
 
       <div>
-        <div class="flex justify-between text-xs font-bold mb-1">
+        <div class="flex justify-between text-xs font-bold mb-1.5">
           <span>Rayon autour de moi</span>
-          <span id="radius-label" class="text-[#e3000b]">25 km</span>
+          <span id="radius-label" class="text-red-600 font-extrabold">25 km</span>
         </div>
-        <input type="range" min="5" max="80" step="5" value="25" oninput="updateRadius(this.value)" onchange="fetchRealStores()" class="w-full accent-[#e3000b]" />
+        <input type="range" min="5" max="100" step="5" value="25" oninput="updateRadius(this.value)" onchange="fetchRealStores()" class="w-full accent-red-600" />
       </div>
     </div>
   </div>
 
-  <!-- MODAL 5 : PSEUDO CONTRIBUTEUR -->
-  <div id="profile-modal" class="fixed inset-0 z-50 bg-black/65 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3">
+  <!-- MODAL 5 : PROFIL CHASSEUR -->
+  <div id="profile-modal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3.5 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="font-black text-base">Votre profil chasseur</h3>
-        <button onclick="closeModal('profile-modal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+        <h3 class="font-extrabold text-base">Mon profil contributeur</h3>
+        <button onclick="closeModal('profile-modal')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="text-xs text-gray-500">Choisissez le pseudo affiché sous vos photos en rayon :</p>
-      <input type="text" id="username-input" placeholder="Ex: AlexBricks89" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-bold" />
-      <button onclick="saveUsername()" class="w-full btn-yellow font-black py-2.5 rounded-xl text-xs">Enregistrer mon pseudo</button>
+      <p class="text-xs text-slate-500">Votre pseudo s'affiche sur les bons plans que vous partagez :</p>
+      <input type="text" id="username-input" placeholder="Ex: AlexBricks89" class="w-full p-3 rounded-xl border border-slate-300 text-sm font-bold" />
+      <button onclick="saveUsername()" class="w-full btn-primary-amber font-extrabold py-3 rounded-xl text-xs">Enregistrer</button>
     </div>
   </div>
 
   <script>
     // =========================================================================
     // CONFIGURATION SUPABASE (OPTIONNEL POUR PARTAGER ENTRE TOUS LES VISITEURS)
-    // Créez un projet gratuit sur supabase.com, créez une table "deals" et
-    // collez vos 2 clés ci-dessous pour activer le mode multi-utilisateurs réel !
     // =========================================================================
-    const SUPABASE_URL = ""; // Ex: "https://xyzcompany.supabase.co"
-    const SUPABASE_ANON_KEY = ""; // Ex: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    const SUPABASE_URL = "";
+    const SUPABASE_ANON_KEY = "";
 
     let supabaseClient = null;
     if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) {
       supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       document.getElementById("db-mode-badge").textContent = "Base en direct";
-      document.getElementById("db-mode-badge").className = "text-[10px] font-bold px-2 py-1 rounded bg-green-100 text-green-800 shrink-0";
-    }
-
-    // Mini dictionnaire d'aide pour auto-remplir les sets courants (mais tout numéro fonctionne)
-    const knownLegoCatalog = {
-      "75375": { name: "Faucon Millenium (Starship Collection)", rrp: 84.99 },
-      "75192": { name: "Faucon Millenium UCS", rrp: 849.99 },
-      "42143": { name: "Ferrari Daytona SP3", rrp: 449.99 },
-      "42171": { name: "Mercedes-AMG F1 W14 E Performance", rrp: 219.99 },
-      "10305": { name: "Le Château des Chevaliers du Lion", rrp: 399.99 },
-      "10316": { name: "Le Seigneur des Anneaux : Fondcombe", rrp: 499.99 },
-      "76919": { name: "Voiture de course McLaren F1 2023", rrp: 26.99 },
-      "76419": { name: "Le Château et le domaine de Poudlard", rrp: 169.99 },
-      "21333": { name: "Vincent van Gogh - La Nuit étoilée", rrp: 169.99 },
-      "31120": { name: "Le château médiéval", rrp: 99.99 }
-    };
-
-    // État global
-    let currentLat = 47.4900;
-    let currentLon = 3.9083;
-    let currentCity = "Avallon";
-    let searchRadiusKm = 25;
-    let sortMode = "recent";
-    let realStores = [];
-    let deals = [];
-    let currentPhotoDataUrl = "";
-    let html5QrScanner = null;
-    let scanTargetIsPublishForm = false;
-    let username = localStorage.getItem("brickradar_username") || "Chasseur_" + Math.floor(100 + Math.random() * 900);
-
-    document.getElementById("header-username").textContent = username;
-    document.getElementById("username-input").value = username;
-
-    // Génère une image officielle stylisée si on affiche la boîte
-    function getSetBadgeImage(setNumber, setName) {
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
-          <rect width="160" height="160" rx="16" fill="#111827"/>
-          <rect x="8" y="8" width="144" height="144" rx="12" fill="#1f2937"/>
-          <rect x="24" y="22" width="112" height="32" rx="6" fill="#ffcf00"/>
-          <text x="80" y="44" font-family="Arial, sans-serif" font-weight="900" font-size="18" fill="#111827" text-anchor="middle">#${setNumber}</text>
-          <text x="80" y="85" font-family="Arial, sans-serif" font-weight="700" font-size="12" fill="#f9fafb" text-anchor="middle">${(setName || "Set LEGO").substring(0, 18)}</text>
-          <text x="80" y="130" font-family="Arial, sans-serif" font-weight="800" font-size="10" fill="#9ca3af" text-anchor="middle">BOÎTE LEGO</text>
-        </svg>
-      `;
-      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
-    }
-
-    function createInitialDemoPhoto(storeName, price) {
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300">
-          <rect width="480" height="300" fill="#e5e7eb"/>
-          <rect x="30" y="25" width="420" height="250" rx="14" fill="#ffffff" stroke="#9ca3af" stroke-width="2"/>
-          <rect x="30" y="25" width="420" height="50" rx="10" fill="#ffcf00"/>
-          <text x="50" y="57" font-family="Arial, sans-serif" font-weight="900" font-size="18" fill="#111827">${storeName.substring(0, 30)}</text>
-          <text x="50" y="110" font-family="Arial, sans-serif" font-weight="700" font-size="15" fill="#4b5563">ÉTIQUETTE PRIX EN RAYON</text>
-          <text x="50" y="180" font-family="Arial, sans-serif" font-weight="900" font-size="56" fill="#e3000b">${Number(price).toFixed(2).replace('.', ',')} €</text>
-          <text x="50" y="240" font-family="monospace" font-size="13" fill="#6b7280">PHOTO PRISE PAR LA COMMUNAUTÉ</text>
-        </svg>
-      `;
-      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+      document.getElementById("db-mode-badge").className = "text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 shrink-0";
     }
 
     // =========================================================================
-    // CHARGEMENT ET SAUVEGARDE DES ANNONCES (SUPABASE OU LOCALSTORAGE)
+    // GRANDE BASE DE DONNÉES DE SETS LEGO (POUR L'AUTOCOMPLÉTION INSTANTANÉE)
+    // + COMPATIBLE AVEC N'IMPORTE QUEL AUTRE NUMÉRO TAPÉ À LA MAIN !
     // =========================================================================
-    async function loadDeals() {
-      if (supabaseClient) {
-        const { data, error } = await supabaseClient
-          .from("deals")
-          .select("*")
-          .order("created_at", { ascending: false });
-        if (!error && data) {
-          deals = data;
-          renderFeed();
-          return;
-        }
-      }
+    const legoDatabase = [
+      // STAR WARS
+      { number: "75192", name: "Faucon Millenium UCS", theme: "Star Wars", rrp: 849.99 },
+      { number: "75375", name: "Faucon Millenium (Starship Collection)", theme: "Star Wars", rrp: 84.99 },
+      { number: "75367", name: "Croiseur d'attaque de la République classe Venator", theme: "Star Wars", rrp: 649.99 },
+      { number: "75331", name: "Le Razor Crest UCS", theme: "Star Wars", rrp: 599.99 },
+      { number: "75355", name: "Chasseur X-Wing UCS", theme: "Star Wars", rrp: 239.99 },
+      { number: "75379", name: "R2-D2", theme: "Star Wars", rrp: 99.99 },
+      { number: "75387", name: "L'embarquement à bord du Tantive IV", theme: "Star Wars", rrp: 54.99 },
+      { number: "75372", name: "Pack de combat Clone Trooper et Droïde de combat", theme: "Star Wars", rrp: 29.99 },
+      { number: "75354", name: "Canonière de la Garde de Coruscant", theme: "Star Wars", rrp: 149.99 },
+      { number: "75357", name: "Ghost et Phantom II", theme: "Star Wars", rrp: 169.99 },
+      { number: "75389", name: "Le Faucon Noir (Dark Falcon)", theme: "Star Wars", rrp: 179.99 },
+      { number: "75394", name: "Destroyer Stellaire Impérial", theme: "Star Wars", rrp: 169.99 },
+      { number: "75347", name: "Bombardier TIE", theme: "Star Wars", rrp: 64.99 },
+      { number: "75304", name: "Casque de Dark Vador", theme: "Star Wars", rrp: 79.99 },
+      { number: "75328", name: "Le casque du Mandalorien", theme: "Star Wars", rrp: 69.99 },
 
-      const saved = localStorage.getItem("brickradar_participative_v1");
-      if (saved) {
-        deals = JSON.parse(saved);
-      } else if (realStores.length > 0) {
-        // 2 exemples de départ sur les vrais magasins détectés
-        deals = [
-          {
-            id: "init-1",
-            set_number: "75375",
-            set_name: "Faucon Millenium (Starship Collection)",
-            rrp: 84.99,
-            price: 62.90,
-            store_name: realStores[0].name,
-            lat: realStores[0].lat,
-            lon: realStores[0].lon,
-            condition: "direct",
-            photo_url: createInitialDemoPhoto(realStores[0].name, 62.90),
-            author: "Marc_AFOL",
-            created_at: new Date(Date.now() - 3600 * 1000 * 2).toISOString(),
-            likes: 4,
-            sold_out_reports: 0
-          },
-          {
-            id: "init-2",
-            set_number: "76919",
-            set_name: "Voiture de course McLaren F1 2023",
-            rrp: 26.99,
-            price: 19.99,
-            store_name: realStores[Math.min(1, realStores.length - 1)].name,
-            lat: realStores[Math.min(1, realStores.length - 1)].lat,
-            lon: realStores[Math.min(1, realStores.length - 1)].lon,
-            condition: "fidelite",
-            photo_url: createInitialDemoPhoto(realStores[Math.min(1, realStores.length - 1)].name, 19.99),
-            author: "SophieBricks",
-            created_at: new Date(Date.now() - 3600 * 1000 * 6).toISOString(),
-            likes: 2,
-            sold_out_reports: 0
-          }
-        ];
-        saveDealsLocally();
-      }
-      renderFeed();
-    }
+      // TECHNIC
+      { number: "42143", name: "Ferrari Daytona SP3", theme: "Technic", rrp: 449.99 },
+      { number: "42172", name: "McLaren P1", theme: "Technic", rrp: 449.99 },
+      { number: "42115", name: "Lamborghini Sián FKP 37", theme: "Technic", rrp: 449.99 },
+      { number: "42171", name: "Mercedes-AMG F1 W14 E Performance", theme: "Technic", rrp: 219.99 },
+      { number: "42154", name: "Ford GT 2022", theme: "Technic", rrp: 119.99 },
+      { number: "42161", name: "Lamborghini Huracán Tecnica", theme: "Technic", rrp: 52.99 },
+      { number: "42151", name: "Bugatti Bolide", theme: "Technic", rrp: 49.99 },
+      { number: "42177", name: "Mercedes-Benz G 500 PROFESSIONAL Line", theme: "Technic", rrp: 249.99 },
+      { number: "42146", name: "Grue sur chenilles Liebherr LR 13000", theme: "Technic", rrp: 679.99 },
+      { number: "42179", name: "Planète Terre et Lune en orbite", theme: "Technic", rrp: 79.99 },
+      { number: "42158", name: "Rover NASA Mars Perseverance", theme: "Technic", rrp: 94.99 },
+      { number: "42170", name: "Moto Kawasaki Ninja H2R", theme: "Technic", rrp: 79.99 },
 
-    function saveDealsLocally() {
-      localStorage.setItem("brickradar_participative_v1", JSON.stringify(deals));
-    }
+      // ICONS & ARCHITECTURE
+      { number: "10305", name: "Le Château des Chevaliers du Lion", theme: "Icons", rrp: 399.99 },
+      { number: "10316", name: "Le Seigneur des Anneaux : Fondcombe", theme: "Icons", rrp: 499.99 },
+      { number: "10333", name: "Le Seigneur des Anneaux : Barad-dûr", theme: "Icons", rrp: 459.99 },
+      { number: "10326", name: "Le Muséum d'Histoire Naturelle", theme: "Icons", rrp: 299.99 },
+      { number: "10294", name: "Titanic", theme: "Icons", rrp: 679.99 },
+      { number: "10307", name: "La Tour Eiffel", theme: "Icons", rrp: 629.99 },
+      { number: "10317", name: "Land Rover Classic Defender 90", theme: "Icons", rrp: 239.99 },
+      { number: "10330", name: "McLaren MP4/4 et Ayrton Senna", theme: "Icons", rrp: 79.99 },
+      { number: "10320", name: "La Forteresse d'Eldorado", theme: "Icons", rrp: 214.99 },
+      { number: "10332", name: "La Place du Village Médiéval", theme: "Icons", rrp: 229.99 },
+      { number: "21061", name: "Notre-Dame de Paris", theme: "Architecture", rrp: 229.99 },
+      { number: "21058", name: "La Grande Pyramide de Gizeh", theme: "Architecture", rrp: 139.99 },
+      { number: "21044", name: "Paris (Skyline)", theme: "Architecture", rrp: 49.99 },
 
-    // =========================================================================
-    // VRAIS MAGASINS AUTOUR DE L'UTILISATEUR (API OVERPASS / OPENSTREETMAP)
-    // =========================================================================
-    function getDistanceKm(lat1, lon1, lat2, lon2) {
-      if (!lat2 || !lon2) return 0;
-      const R = 6371;
-      const dLat = (lat2 - lat1) * Math.PI / 180;
-      const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat / 2) ** 2 +
-                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLon / 2) ** 2;
-      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
-    }
-
-    async function fetchRealStores() {
-      const radiusMeters = searchRadiusKm * 1000;
-      document.getElementById("stores-count-text").textContent = "Recherche des vrais magasins...";
-      document.getElementById("current-city-label").textContent = `${currentCity} (${searchRadiusKm} km)`;
-
-      const query = `
-        [out:json][timeout:15];
-        (
-          node["shop"~"supermarket|toys|department_store"](around:${radiusMeters},${currentLat},${currentLon});
-          way["shop"~"supermarket|toys|department_store"](around:${radiusMeters},${currentLat},${currentLon});
-        );
-        out center;
-      `;
-
-      try {
-        const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: query });
-        const data = await res.json();
-        const seen = new Set();
-
-        realStores = data.elements
-          .map(el => {
-            const name = el.tags?.name || el.tags?.brand;
-            if (!name) return null;
-            const lat = el.lat || el.center?.lat;
-            const lon = el.lon || el.center?.lon;
-            const city = el.tags?.["addr:city"] || "";
-            const fullName = city && !name.toLowerCase().includes(city.toLowerCase()) ? `${name} (${city})` : name;
-            return {
-              id: String(el.id),
-              name: fullName,
-              lat,
-              lon,
-              distance: getDistanceKm(currentLat, currentLon, lat, lon)
-            };
-          })
-          .filter(s => {
-            if (!s) return false;
-            const k = s.name.toLowerCase();
-            if (seen.has(k)) return false;
-            seen.add(k);
-            return true;
-          })
-          .sort((a, b) => a.distance - b.distance);
-
-        document.getElementById("stores-count-text").textContent = `${realStores.length} vrais magasins autour de ${currentCity}`;
-        document.getElementById("stores-subtext").textContent = realStores.slice(0, 3).map(s => s.name).join(" • ") || "Aucun magasin détecté";
-
-        populateStoreDropdown();
-        await loadDeals();
-      } catch (e) {
-        document.getElementById("stores-count-text").textContent = "Mode hors-ligne / Erreur carte";
-        await loadDeals();
-      }
-    }
-
-    function useRealGPS() {
-      if (!navigator.geolocation) {
-        alert("Géolocalisation non disponible sur cet appareil.");
-        return;
-      }
-      document.getElementById("stores-count-text").textContent = "Localisation GPS en cours...";
-      navigator.geolocation.getCurrentPosition(
-        async pos => {
-          currentLat = pos.coords.latitude;
-          currentLon = pos.coords.longitude;
-          try {
-            const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${currentLat}&lon=${currentLon}`);
-            const j = await r.json();
-            currentCity = j.address?.city || j.address?.town || j.address?.village || "Ma position";
-          } catch {
-            currentCity = "Position GPS";
-          }
-          fetchRealStores();
-        },
-        () => alert("Autorisez le GPS dans votre navigateur pour trouver les magasins autour de vous.")
-      );
-    }
-
-    function changePresetCity() {
-      const [lat, lon, city] = document.getElementById("city-select").value.split(",");
-      currentLat = parseFloat(lat);
-      currentLon = parseFloat(lon);
-      currentCity = city;
-      fetchRealStores();
-    }
-
-    function updateRadius(val) {
-      searchRadiusKm = parseInt(val, 10);
-      document.getElementById("radius-label").textContent = `${val} km`;
-    }
-
-    // =========================================================================
-    // AFFICHAGE DU FLUX PARTICIPATIF
-    // =========================================================================
-    function formatTimeAgo(isoDate) {
-      const diffMin = Math.max(1, Math.floor((Date.now() - new Date(isoDate).getTime()) / 60000));
-      if (diffMin < 60) return `Il y a ${diffMin} min`;
-      const diffH = Math.floor(diffMin / 60);
-      if (diffH < 24) return `Il y a ${diffH} h`;
-      return `Il y a ${Math.floor(diffH / 24)} j`;
-    }
-
-    function setSortMode(mode, btn) {
-      sortMode = mode;
-      document.querySelectorAll(".sort-pill").forEach(b => {
-        b.className = "sort-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0";
-      });
-      btn.className = "sort-pill bg-gray-900 text-white px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0";
-      renderFeed();
-    }
-
-    function renderFeed() {
-      const q = document.getElementById("search-input").value.toLowerCase().trim();
-      const container = document.getElementById("feed-container");
-      container.innerHTML = "";
-
-      let list = deals.map(d => {
-        const dist = getDistanceKm(currentLat, currentLon, d.lat, d.lon);
-        const discount = d.rrp && d.rrp > d.price ? Math.round((1 - d.price / d.rrp) * 100) : 0;
-        return { ...d, distance: dist, discount };
-      });
-
-      if (q) {
-        list = list.filter(d =>
-          d.set_number.toLowerCase().includes(q) ||
-          d.set_name.toLowerCase().includes(q) ||
-          d.store_name.toLowerCase().includes(q)
-        );
-      }
-
-      if (sortMode === "discount") {
-        list.sort((a, b) => b.discount - a.discount);
-      } else if (sortMode === "nearby") {
-        list.sort((a, b) => a.distance - b.distance);
-      } else {
-        list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-      }
-
-      if (list.length === 0) {
-        container.innerHTML = `
-          <div class="bg-white rounded-2xl p-6 text-center border border-gray-200 space-y-2">
-            <i class="fa-solid fa-box-open text-3xl text-gray-300"></i>
-            <p class="font-black text-sm text-gray-800">Aucun LEGO trouvé pour cette recherche</p>
-            <p class="text-xs text-gray-500">Vous êtes en magasin ? Cliquez sur le bouton jaune ci-dessous pour publier le premier prix avec photo !</p>
-          </div>
-        `;
-        return;
-      }
-
-      list.forEach(deal => {
-        const isSoldOut = (deal.sold_out_reports || 0) >= 3;
-        const condLabels = {
-          direct: { text: "En stock", cls: "bg-gray-100 text-gray-700" },
-          fidelite: { text: "Carte fidélité", cls: "bg-blue-100 text-blue-800" },
-          destockage: { text: "Déstockage", cls: "bg-orange-100 text-orange-800" },
-          dernier: { text: "Dernière boîte !", cls: "bg-red-100 text-red-800" }
-        };
-        const cond = condLabels[deal.condition] || condLabels.direct;
-
-        const card = document.createElement("article");
-        card.onclick = () => openDealDetail(deal.id);
-        card.className = `bg-white rounded-2xl overflow-hidden border border-gray-200 lego-card cursor-pointer transition ${isSoldOut ? "opacity-60" : ""}`;
-
-        card.innerHTML = `
-          <!-- Photo prise en rayon par le contributeur -->
-          <div class="relative h-44 bg-gray-100 overflow-hidden">
-            <img src="${deal.photo_url}" alt="Photo rayon ${deal.set_name}" class="w-full h-full object-cover" />
-            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-              <span class="bg-gray-900/90 text-[#ffcf00] font-black text-xs px-2.5 py-1 rounded-lg shadow">
-                #${deal.set_number}
-              </span>
-              ${deal.discount > 0 ? `<span class="bg-green-600 text-white font-black text-xs px-2.5 py-1 rounded-lg shadow">-${deal.discount}%</span>` : ""}
-            </div>
-            <div class="absolute bottom-2.5 right-2.5 bg-white/95 backdrop-blur px-3 py-1 rounded-xl shadow text-right">
-              ${deal.rrp ? `<span class="text-[10px] text-gray-400 line-through block leading-none">${Number(deal.rrp).toFixed(2).replace('.', ',')} €</span>` : ""}
-              <span class="text-lg font-black text-[#e3000b] leading-tight">${Number(deal.price).toFixed(2).replace('.', ',')} €</span>
-            </div>
-            ${isSoldOut ? `<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="bg-red-600 text-white font-black text-xs px-3 py-1.5 rounded-full uppercase">Signalé en rupture</span></div>` : ""}
-          </div>
-
-          <!-- Infos magasin & contributeur -->
-          <div class="p-3.5 space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <h2 class="font-black text-sm text-gray-900 leading-snug">${deal.set_name}</h2>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${cond.cls}">${cond.text}</span>
-            </div>
-
-            <div class="flex items-center justify-between text-xs text-gray-600 pt-1 border-t border-gray-100">
-              <p class="font-bold truncate max-w-[68%]">
-                <i class="fa-solid fa-location-dot text-[#e3000b] mr-1"></i>${deal.store_name}
-                ${deal.distance ? `<span class="text-gray-400 font-normal">(${deal.distance} km)</span>` : ""}
-              </p>
-              <span class="text-[11px] text-gray-400 shrink-0">${formatTimeAgo(deal.created_at)}</span>
-            </div>
-
-            <div class="flex items-center justify-between text-[11px] text-gray-500 pt-1">
-              <span>Publié par <strong class="text-gray-800">${deal.author}</strong></span>
-              <span class="font-bold text-green-700"><i class="fa-solid fa-thumbs-up mr-1"></i>${deal.likes || 0} confirmation(s)</span>
-            </div>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-    }
-
-    // =========================================================================
-    // PUBLICATION PARTICIPATIVE AVEC PHOTO OBLIGATOIRE
-    // =========================================================================
-    function populateStoreDropdown() {
-      const sel = document.getElementById("pub-store-select");
-      let opts = realStores.map(s => `<option value="${s.id}">${s.name} (${s.distance} km)</option>`).join("");
-      opts += `<option value="OTHER">+ Autre magasin (saisir manuellement)</option>`;
-      sel.innerHTML = opts;
-      toggleCustomStoreInput(sel.value);
-    }
-
-    function toggleCustomStoreInput(val) {
-      const input = document.getElementById("pub-custom-store");
-      if (val === "OTHER") {
-        input.classList.remove("hidden");
-        input.required = true;
-      } else {
-        input.classList.add("hidden");
-        input.required = false;
-      }
-    }
-
-    function autoFillSetInfo(num) {
-      const clean = num.trim();
-      if (knownLegoCatalog[clean]) {
-        document.getElementById("pub-set-name").value = knownLegoCatalog[clean].name;
-        document.getElementById("pub-set-rrp").value = knownLegoCatalog[clean].rrp;
-      }
-    }
-
-    function openPublishModal(prefillSetNumber = "") {
-      currentPhotoDataUrl = "";
-      document.getElementById("pub-photo-preview").classList.add("hidden");
-      document.getElementById("pub-photo-placeholder").classList.remove("hidden");
-      document.getElementById("pub-price").value = "";
-      document.getElementById("pub-set-number").value = prefillSetNumber;
-      if (prefillSetNumber) autoFillSetInfo(prefillSetNumber);
-      openModal("publish-modal");
-    }
-
-    function processPhotoFile(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          const maxWidth = 800;
-          const scale = Math.min(1, maxWidth / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          currentPhotoDataUrl = canvas.toDataURL("image/jpeg", 0.78);
-
-          const prev = document.getElementById("pub-photo-preview");
-          prev.src = currentPhotoDataUrl;
-          prev.classList.remove("hidden");
-          document.getElementById("pub-photo-placeholder").classList.add("hidden");
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    async function handlePublishSubmit(event) {
-      event.preventDefault();
-      if (!currentPhotoDataUrl) {
-        alert("Vous devez obligatoirement prendre ou sélectionner une photo de l'étiquette en magasin.");
-        return;
-      }
-
-      const setNumber = document.getElementById("pub-set-number").value.trim();
-      const setName = document.getElementById("pub-set-name").value.trim();
-      const rrpVal = parseFloat(document.getElementById("pub-set-rrp").value) || null;
-      const priceVal = parseFloat(document.getElementById("pub-price").value);
-      const condition = document.getElementById("pub-condition").value;
-      const storeVal = document.getElementById("pub-store-select").value;
-
-      let storeName = "";
-      let lat = currentLat;
-      let lon = currentLon;
-
-      if (storeVal === "OTHER") {
-        storeName = document.getElementById("pub-custom-store").value.trim();
-      } else {
-        const st = realStores.find(s => s.id === storeVal);
-        storeName = st ? st.name : currentCity;
-        lat = st ? st.lat : currentLat;
-        lon = st ? st.lon : currentLon;
-      }
-
-      const newDeal = {
-        id: "deal-" + Date.now(),
-        set_number: setNumber,
-        set_name: setName,
-        rrp: rrpVal,
-        price: priceVal,
-        store_name: storeName,
-        lat,
-        lon,
-        condition,
-        photo_url: currentPhotoDataUrl,
-        author: username,
-        created_at: new Date().toISOString(),
-        likes: 1,
-        sold_out_reports: 0
-      };
-
-      if (supabaseClient) {
-        const { error } = await supabaseClient.from("deals").insert([newDeal]);
-        if (error) {
-          alert("Erreur lors de l'envoi vers la base de données : " + error.message);
-          return;
-        }
-        await loadDeals();
-      } else {
-        deals.unshift(newDeal);
-        saveDealsLocally();
-        renderFeed();
-      }
-
-      closeModal("publish-modal");
-    }
-
-    // =========================================================================
-    // DÉTAIL D'UNE ANNONCE + CONFIRMATION / RUPTURE DE STOCK
-    // =========================================================================
-    function openDealDetail(dealId) {
-      const d = deals.find(item => item.id === dealId);
-      if (!d) return;
-
-      document.getElementById("det-set-num").textContent = `#${d.set_number}`;
-      document.getElementById("det-set-name").textContent = d.set_name;
-
-      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.store_name)}`;
-
-      document.getElementById("detail-content").innerHTML = `
-        <img src="${d.photo_url}" alt="Preuve en magasin" class="w-full max-h-72 object-contain bg-gray-900 rounded-xl" />
-
-        <div class="flex items-center justify-between bg-gray-50 p-3 rounded-xl border border-gray-200">
-          <div>
-            <p class="text-xs text-gray-500">Prix constaté en rayon</p>
-            <p class="text-2xl font-black text-[#e3000b]">${Number(d.price).toFixed(2).replace('.', ',')} €</p>
-            ${d.rrp ? `<p class="text-xs text-gray-400">Prix officiel LEGO : <span class="line-through">${Number(d.rrp).toFixed(2).replace('.', ',')} €</span></p>` : ""}
-          </div>
-          <a href="${mapsUrl}" target="_blank" rel="noopener" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5">
-            <i class="fa-solid fa-diamond-turn-right"></i>
-            <span>Y aller</span>
-          </a>
-        </div>
-
-        <div class="text-xs text-gray-600 space-y-1">
-          <p><i class="fa-solid fa-store text-gray-400 w-4"></i> <strong>Magasin :</strong> ${d.store_name}</p>
-          <p><i class="fa-solid fa-user text-gray-400 w-4"></i> <strong>Signalé par :</strong> ${d.author} (${formatTimeAgo(d.created_at)})</p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5 pt-2">
-          <button onclick="voteDeal('${d.id}', 'like')" class="bg-green-100 hover:bg-green-200 text-green-900 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-thumbs-up"></i>
-            <span>Toujours dispo (${d.likes || 0})</span>
-          </button>
-          <button onclick="voteDeal('${d.id}', 'soldout')" class="bg-red-100 hover:bg-red-200 text-red-900 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-            <span>Rupture (${d.sold_out_reports || 0}/3)</span>
-          </button>
-        </div>
-      `;
-
-      openModal("detail-modal");
-    }
-
-    async function voteDeal(dealId, type) {
-      const d = deals.find(item => item.id === dealId);
-      if (!d) return;
-
-      if (type === "like") d.likes = (d.likes || 0) + 1;
-      if (type === "soldout") d.sold_out_reports = (d.sold_out_reports || 0) + 1;
-
-      if (supabaseClient) {
-        await supabaseClient
-          .from("deals")
-          .update({ likes: d.likes, sold_out_reports: d.sold_out_reports })
-          .eq("id", dealId);
-      } else {
-        saveDealsLocally();
-      }
-
-      renderFeed();
-      openDealDetail(dealId);
-    }
-
-    // =========================================================================
-    // SCANNER DE CODE-BARRES CAMÉRA RÉEL (HTML5-QRCODE)
-    // =========================================================================
-    function startBarcodeScanner(forPublishForm = false) {
-      scanTargetIsPublishForm = forPublishForm;
-      openModal("scanner-modal");
-
-      html5QrScanner = new Html5Qrcode("qr-reader");
-      html5QrScanner.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 250, height: 120 } },
-        (decodedText) => {
-          stopBarcodeScanner();
-          if (scanTargetIsPublishForm) {
-            document.getElementById("pub-set-number").value = decodedText;
-            autoFillSetInfo(decodedText);
-          } else {
-            document.getElementById("search-input").value = decodedText;
-            renderFeed();
-          }
-        },
-        () => {}
-      ).catch(() => {
-        stopBarcodeScanner();
-        alert("Impossible d'ouvrir la caméra (vérifiez que le site est en HTTPS et autorisé).");
-      });
-    }
-
-    function stopBarcodeScanner() {
-      if (html5QrScanner) {
-        html5QrScanner.stop().catch(() => {});
-        html5QrScanner = null;
-      }
-      closeModal("scanner-modal");
-    }
-
-    // Utilitaires modales & profil
-    function saveUsername() {
-      const val = document.getElementById("username-input").value.trim();
-      if (val) {
-        username = val;
-        localStorage.setItem("brickradar_username", username);
-        document.getElementById("header-username").textContent = username;
-      }
-      closeModal("profile-modal");
-    }
-
-    function openModal(id) {
-      const el = document.getElementById(id);
-      el.classList.remove("hidden");
-      el.classList.add("flex");
-    }
-
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      el.classList.add("hidden");
-      el.classList.remove("flex");
-    }
-
-    // Démarrage
-    fetchRealStores();
-  </script>
-</body>
-</html>
+      // SPEED CHAMPIONS
+      { number: "76919", name: "Voiture de course McLaren F1 2023", theme: "Speed Champions", rrp: 26.99 },
+      { number: "76922", name: "Voitures de course BMW M4 GT3 et BMW M Hybrid V8",
