@@ -3,33 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BrickRadar — Prix LEGO en magasin autour de vous</title>
+  <title>BrickRadar — Le Waze des prix LEGO en magasin</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <!-- Scanner de code-barres réel via caméra -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Client Supabase pour base de données multi-utilisateurs gratuite -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #f4f5f7;
+      background-color: #f3f4f6;
       -webkit-tap-highlight-color: transparent;
     }
-    .lego-shadow {
-      box-shadow: 0 4px 0 #d1d5db;
+    .lego-card {
+      box-shadow: 0 3px 0 #d1d5db;
     }
-    .lego-btn-yellow {
+    .btn-yellow {
       background-color: #ffcf00;
       color: #111827;
       box-shadow: 0 4px 0 #d97706;
     }
-    .lego-btn-yellow:active {
+    .btn-yellow:active {
       transform: translateY(2px);
       box-shadow: 0 2px 0 #d97706;
     }
-    .lego-btn-red {
+    .btn-red {
       background-color: #e3000b;
-      color: white;
+      color: #ffffff;
       box-shadow: 0 4px 0 #991b1b;
     }
-    .lego-btn-red:active {
+    .btn-red:active {
       transform: translateY(2px);
       box-shadow: 0 2px 0 #991b1b;
     }
@@ -38,57 +42,64 @@
     }
   </style>
 </head>
-<body class="pb-24 text-gray-900">
+<body class="pb-28 text-gray-900">
 
   <!-- HEADER -->
   <header class="sticky top-0 z-40 bg-[#e3000b] text-white shadow-md">
-    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-lg bg-[#ffcf00] text-gray-900 flex items-center justify-center font-black text-lg shadow">
           <i class="fa-solid fa-cubes"></i>
         </div>
         <div>
           <h1 class="font-black text-lg leading-none tracking-tight">BrickRadar</h1>
-          <p class="text-[11px] text-red-100 font-medium">Prix réels en magasin</p>
+          <p class="text-[11px] text-red-100 font-medium">100% Participatif • En rayon</p>
         </div>
       </div>
 
-      <!-- Bouton GPS / Ville -->
-      <button onclick="openLocationModal()" class="flex items-center gap-1.5 bg-red-800/70 hover:bg-red-800 px-3 py-1.5 rounded-full text-xs font-semibold transition">
-        <i class="fa-solid fa-location-dot text-[#ffcf00]"></i>
-        <span id="current-city-label">Avallon (25 km)</span>
-        <i class="fa-solid fa-chevron-down text-[10px] opacity-80"></i>
-      </button>
+      <div class="flex items-center gap-2">
+        <!-- Bouton Pseudo / Profil -->
+        <button onclick="openModal('profile-modal')" class="bg-red-800/70 hover:bg-red-800 px-2.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5">
+          <i class="fa-solid fa-user text-[#ffcf00]"></i>
+          <span id="header-username" class="max-w-[75px] truncate">Chasseur</span>
+        </button>
+
+        <!-- Bouton GPS / Ville -->
+        <button onclick="openModal('location-modal')" class="flex items-center gap-1.5 bg-red-800/70 hover:bg-red-800 px-3 py-1.5 rounded-full text-xs font-semibold">
+          <i class="fa-solid fa-location-dot text-[#ffcf00]"></i>
+          <span id="current-city-label">Avallon (25 km)</span>
+        </button>
+      </div>
     </div>
 
-    <!-- Barre de recherche -->
+    <!-- Barre de recherche + Scanner caméra réel -->
     <div class="max-w-2xl mx-auto px-4 pb-3">
       <div class="relative flex items-center">
         <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-gray-400"></i>
         <input
           type="text"
           id="search-input"
-          oninput="renderSets()"
-          placeholder="Numéro de set (ex: 75192) ou nom..."
+          oninput="renderFeed()"
+          placeholder="Rechercher un n° de set (ex: 75375), magasin, ville..."
           class="w-full pl-10 pr-12 py-2.5 rounded-xl bg-white text-gray-900 text-sm font-medium placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#ffcf00]"
         />
-        <button onclick="openScannerModal()" title="Scanner un code-barres" class="absolute right-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1.5 rounded-lg text-xs font-bold">
+        <button onclick="startBarcodeScanner()" title="Scanner le code-barres avec la caméra" class="absolute right-2 bg-gray-900 hover:bg-gray-800 text-[#ffcf00] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1">
           <i class="fa-solid fa-barcode text-base"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- BANDEAU MAGASINS RÉELS DÉTECTÉS -->
-  <section class="max-w-2xl mx-auto px-4 pt-3">
+  <!-- STATUT MAGASINS & BASE DE DONNÉES -->
+  <section class="max-w-2xl mx-auto px-4 pt-3 space-y-2">
     <div class="bg-white rounded-xl p-3 border border-gray-200 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div id="gps-status-icon" class="w-8 h-8 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0">
+        <div class="w-8 h-8 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-store"></i>
         </div>
         <div class="truncate">
-          <p id="stores-count-text" class="text-xs font-bold text-gray-800 truncate">Recherche des vrais magasins...</p>
-          <p id="stores-subtext" class="text-[11px] text-gray-500 truncate">Données OpenStreetMap en temps réel</p>
+          <p id="stores-count-text" class="text-xs font-bold text-gray-800 truncate">Détection des vrais magasins...</p>
+          <p id="stores-subtext" class="text-[11px] text-gray-500 truncate">OpenStreetMap • Cliquez sur GPS pour votre position</p>
         </div>
       </div>
       <button onclick="useRealGPS()" class="shrink-0 bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5">
@@ -98,330 +109,364 @@
     </div>
   </section>
 
-  <!-- FILTRES GAMMES -->
-  <nav class="max-w-2xl mx-auto px-4 pt-3 pb-1 overflow-x-auto no-scrollbar flex gap-2">
-    <button onclick="setThemeFilter('Tous', this)" class="theme-pill active bg-gray-900 text-white px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Tous</button>
-    <button onclick="setThemeFilter('Star Wars', this)" class="theme-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Star Wars</button>
-    <button onclick="setThemeFilter('Technic', this)" class="theme-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Technic</button>
-    <button onclick="setThemeFilter('Icons', this)" class="theme-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Icons</button>
-    <button onclick="setThemeFilter('Speed Champions', this)" class="theme-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Speed Champions</button>
-    <button onclick="setThemeFilter('Harry Potter', this)" class="theme-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Harry Potter</button>
+  <!-- ONGLETS DE TRI -->
+  <nav class="max-w-2xl mx-auto px-4 pt-3 pb-1 overflow-x-auto no-scrollbar flex items-center justify-between gap-2">
+    <div class="flex gap-2">
+      <button onclick="setSortMode('recent', this)" class="sort-pill bg-gray-900 text-white px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Récents</button>
+      <button onclick="setSortMode('discount', this)" class="sort-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Meilleures promos</button>
+      <button onclick="setSortMode('nearby', this)" class="sort-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0">Plus proches</button>
+    </div>
+    <span id="db-mode-badge" class="text-[10px] font-bold px-2 py-1 rounded bg-gray-200 text-gray-600 shrink-0">Mode Local</span>
   </nav>
 
-  <!-- LISTE DES SETS LEGO -->
-  <main id="sets-container" class="max-w-2xl mx-auto px-4 pt-3 space-y-3">
-    <!-- Injecté en JS -->
+  <!-- FLUX PARTICIPATIF DES TROUVAILLES EN MAGASIN -->
+  <main id="feed-container" class="max-w-2xl mx-auto px-4 pt-3 space-y-3">
+    <!-- Cartes injectées dynamiquement -->
   </main>
 
-  <!-- BOUTON FLOTTANT : SIGNALER UN PRIX AVEC PHOTO -->
+  <!-- BOUTON FLOTTANT PRINCIPAL : PUBLIER UN BON PLAN -->
   <div class="fixed bottom-4 inset-x-0 z-30 flex justify-center px-4 pointer-events-none">
-    <button onclick="openReportModal()" class="pointer-events-auto lego-btn-yellow font-black text-sm px-5 py-3.5 rounded-full flex items-center gap-2.5 shadow-xl">
+    <button onclick="openPublishModal()" class="pointer-events-auto btn-yellow font-black text-sm px-6 py-3.5 rounded-full flex items-center gap-2.5 shadow-xl">
       <i class="fa-solid fa-camera text-lg"></i>
-      <span>Signaler un prix en magasin</span>
+      <span>Publier un LEGO vu en magasin</span>
     </button>
   </div>
 
-  <!-- MODAL 1 : DÉTAIL D'UN SET + COMPARATEUR VRAIS MAGASINS -->
-  <div id="set-detail-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-end sm:items-center justify-center">
-    <div class="bg-white w-full max-w-2xl max-h-[92vh] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col">
-      <div class="p-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
-        <div>
-          <span id="modal-set-theme" class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-red-100 text-[#e3000b]">Star Wars</span>
-          <h2 id="modal-set-title" class="font-black text-base text-gray-900 mt-0.5">Faucon Millenium</h2>
-        </div>
-        <button onclick="closeModal('set-detail-modal')" class="w-8 h-8 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center font-bold">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <div class="p-4 overflow-y-auto space-y-4">
-        <!-- Carte visuelle du set -->
-        <div class="flex gap-4 items-center bg-gray-50 p-3 rounded-xl border border-gray-200">
-          <img id="modal-set-img" src="" alt="Set LEGO" class="w-24 h-24 object-contain bg-white rounded-lg p-1.5 border border-gray-200 shrink-0" />
-          <div class="space-y-1">
-            <p class="text-xs font-bold text-gray-500">Référence : <span id="modal-set-number" class="text-gray-900 font-black">75192</span></p>
-            <p class="text-xs text-gray-500">Prix officiel LEGO : <span id="modal-set-rrp" class="line-through font-semibold">849,99 €</span></p>
-            <p id="modal-best-deal" class="text-sm font-black text-green-700">Meilleur prix : 699,90 € (-18%)</p>
-          </div>
-        </div>
-
-        <!-- Liste des prix signalés dans les vrais magasins -->
-        <div class="flex items-center justify-between">
-          <h3 class="font-black text-sm text-gray-800">Prix dans les magasins proches</h3>
-          <button onclick="openReportModalForCurrentSet()" class="text-xs font-bold text-[#e3000b] hover:underline">
-            + Ajouter une photo/prix
-          </button>
-        </div>
-
-        <div id="modal-offers-list" class="space-y-2.5">
-          <!-- Offres injectées ici -->
-        </div>
-
-        <!-- Vrais magasins à proximité sans prix encore signalé -->
-        <div class="pt-2 border-t border-gray-200">
-          <h4 class="text-xs font-bold text-gray-500 uppercase mb-2">Autres magasins détectés autour de vous (sans prix signalé)</h4>
-          <div id="modal-nearby-empty-stores" class="space-y-1.5 text-xs text-gray-600">
-            <!-- Vrais magasins OSM -->
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 2 : SIGNALER UN PRIX AVEC PHOTO OBLIGATOIRE -->
-  <div id="report-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-end sm:items-center justify-center">
-    <div class="bg-white w-full max-w-lg max-h-[92vh] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col">
+  <!-- MODAL 1 : PUBLIER UN SET LEGO (100% PARTICIPATIF) -->
+  <div id="publish-modal" class="fixed inset-0 z-50 bg-black/65 hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg max-h-[94vh] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col">
       <div class="p-4 border-b border-gray-200 flex items-center justify-between bg-[#ffcf00]">
         <h2 class="font-black text-base text-gray-900 flex items-center gap-2">
-          <i class="fa-solid fa-camera"></i>
-          <span>Référencer un prix en rayon</span>
+          <i class="fa-solid fa-plus-circle"></i>
+          <span>Ajouter un bon plan en rayon</span>
         </h2>
-        <button onclick="closeModal('report-modal')" class="w-8 h-8 rounded-full bg-black/10 text-gray-900 flex items-center justify-center font-bold">
+        <button onclick="closeModal('publish-modal')" class="w-8 h-8 rounded-full bg-black/10 text-gray-900 flex items-center justify-center font-bold">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <form onsubmit="submitPriceReport(event)" class="p-4 overflow-y-auto space-y-3.5">
-        <!-- Choix du set -->
-        <div>
-          <label class="block text-xs font-bold text-gray-700 mb-1">1. Quel set LEGO avez-vous vu ? *</label>
-          <select id="report-set-select" required class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold bg-white">
-            <!-- Options remplies en JS -->
-          </select>
+      <form onsubmit="handlePublishSubmit(event)" class="p-4 overflow-y-auto space-y-3.5">
+        <!-- Étape 1 : Numéro du set LEGO (libre !) -->
+        <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2.5">
+          <label class="block text-xs font-black text-gray-800">1. Numéro de la boîte LEGO *</label>
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="pub-set-number"
+              required
+              pattern="[0-9]{4,7}"
+              placeholder="Ex: 75375, 42143, 10305..."
+              oninput="autoFillSetInfo(this.value)"
+              class="flex-1 p-2.5 rounded-xl border border-gray-300 text-sm font-black bg-white"
+            />
+            <button type="button" onclick="startBarcodeScanner(true)" class="bg-gray-900 text-[#ffcf00] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-barcode"></i>
+              <span>Scan</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label class="block text-[11px] font-bold text-gray-600 mb-0.5">Nom du set *</label>
+              <input type="text" id="pub-set-name" required placeholder="Ex: Faucon Millenium" class="w-full p-2 rounded-lg border border-gray-300 text-xs font-semibold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-gray-600 mb-0.5">Prix officiel (€)</label>
+              <input type="number" step="0.01" id="pub-set-rrp" placeholder="84.99" class="w-full p-2 rounded-lg border border-gray-300 text-xs font-semibold bg-white" />
+            </div>
+          </div>
         </div>
 
-        <!-- Choix du VRAI magasin détecté -->
+        <!-- Étape 2 : Vrai magasin détecté -->
         <div>
-          <label class="block text-xs font-bold text-gray-700 mb-1">2. Dans quel magasin ? (Vrais magasins proches) *</label>
-          <select id="report-store-select" required class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold bg-white">
-            <!-- Vrais magasins OSM -->
+          <label class="block text-xs font-black text-gray-800 mb-1">2. Magasin où vous êtes *</label>
+          <select id="pub-store-select" onchange="toggleCustomStoreInput(this.value)" required class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold bg-white">
+            <!-- Rempli avec les vrais magasins OSM -->
           </select>
-          <p class="text-[11px] text-gray-500 mt-1">Activez le GPS pour voir les magasins exacts autour de vous.</p>
+          <input
+            type="text"
+            id="pub-custom-store"
+            placeholder="Nom et ville du magasin (ex: E.Leclerc Auxerre)"
+            class="hidden mt-2 w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold bg-white"
+          />
         </div>
 
-        <!-- Prix et cagnotte -->
+        <!-- Étape 3 : Prix vu et stock -->
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">3. Prix vu en rayon (€) *</label>
-            <input type="number" step="0.01" min="1" id="report-price" required placeholder="Ex: 54.99" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-bold" />
+            <label class="block text-xs font-black text-gray-800 mb-1">3. Prix trouvé (€) *</label>
+            <input type="number" step="0.01" min="0.5" id="pub-price" required placeholder="Ex: 59.90" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-black text-green-700" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">Type de prix</label>
-            <select id="report-promo-type" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold bg-white">
-              <option value="direct">Prix direct en caisse</option>
+            <label class="block text-xs font-black text-gray-800 mb-1">Condition / Stock</label>
+            <select id="pub-condition" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs font-bold bg-white">
+              <option value="direct">Prix direct • En stock</option>
               <option value="fidelite">Carte fidélité déduite</option>
-              <option value="destockage">Fin de série / Soldes</option>
+              <option value="destockage">Soldes / Fin de série</option>
+              <option value="dernier">Dernière boîte en rayon !</option>
             </select>
           </div>
         </div>
 
-        <!-- PHOTO OBLIGATOIRE -->
+        <!-- Étape 4 : Photo obligatoire -->
         <div>
-          <label class="block text-xs font-bold text-gray-700 mb-1">4. Photo de l'étiquette ou de la boîte (Obligatoire) *</label>
-          <label for="report-photo-input" class="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 transition overflow-hidden relative">
-            <div id="photo-placeholder" class="flex flex-col items-center justify-center text-center p-3">
-              <i class="fa-solid fa-camera text-2xl text-[#e3000b] mb-1.5"></i>
-              <p class="text-xs font-bold text-gray-800">Prendre une photo ou choisir une image</p>
-              <p class="text-[10px] text-gray-500 mt-0.5">La photo prouve le prix affiché en rayon</p>
+          <label class="block text-xs font-black text-gray-800 mb-1">4. Photo de l'étiquette ou de la boîte en rayon (Obligatoire) *</label>
+          <label for="pub-photo-input" class="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 transition overflow-hidden relative">
+            <div id="pub-photo-placeholder" class="flex flex-col items-center justify-center text-center p-3">
+              <i class="fa-solid fa-camera text-2xl text-[#e3000b] mb-1"></i>
+              <p class="text-xs font-bold text-gray-800">Appuyez pour prendre la photo</p>
+              <p class="text-[10px] text-gray-500 mt-0.5">Obligatoire pour valider l'annonce auprès de la communauté</p>
             </div>
-            <img id="photo-preview" src="" alt="Aperçu étiquette" class="hidden w-full h-full object-cover" />
-            <input id="report-photo-input" type="file" accept="image/*" capture="environment" required onchange="handlePhotoUpload(event)" class="hidden" />
+            <img id="pub-photo-preview" src="" alt="Aperçu" class="hidden w-full h-full object-cover" />
+            <input id="pub-photo-input" type="file" accept="image/*" capture="environment" onchange="processPhotoFile(event)" class="hidden" />
           </label>
         </div>
 
-        <button type="submit" class="w-full lego-btn-red font-black py-3 rounded-xl text-sm flex items-center justify-center gap-2">
-          <i class="fa-solid fa-check"></i>
-          <span>Publier ce prix avec sa photo</span>
+        <button type="submit" id="pub-submit-btn" class="w-full btn-red font-black py-3.5 rounded-xl text-sm flex items-center justify-center gap-2">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>Publier maintenant</span>
         </button>
       </form>
     </div>
   </div>
 
-  <!-- MODAL 3 : LOCALISATION & RAYON -->
-  <div id="location-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+  <!-- MODAL 2 : DÉTAIL D'UNE OFFRE & COMMENTAIRES / CONFIRMATIONS -->
+  <div id="detail-modal" class="fixed inset-0 z-50 bg-black/65 hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-lg max-h-[92vh] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col">
+      <div class="p-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
+        <div>
+          <span id="det-set-num" class="text-[11px] font-black px-2 py-0.5 rounded bg-gray-900 text-[#ffcf00]">#75375</span>
+          <h3 id="det-set-name" class="font-black text-base text-gray-900 mt-1">Faucon Millenium</h3>
+        </div>
+        <button onclick="closeModal('detail-modal')" class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center font-bold"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div id="detail-content" class="p-4 overflow-y-auto space-y-4">
+        <!-- Injecté en JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3 : SCANNER CAMÉRA RÉEL -->
+  <div id="scanner-modal" class="fixed inset-0 z-50 bg-black/85 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-sm">Scanner le code-barres LEGO</h3>
+        <button onclick="stopBarcodeScanner()" class="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-black min-h-[220px]"></div>
+      <p class="text-[11px] text-gray-500 text-center">Visez le code-barres sous ou derrière la boîte LEGO</p>
+    </div>
+  </div>
+
+  <!-- MODAL 4 : LOCALISATION -->
+  <div id="location-modal" class="fixed inset-0 z-50 bg-black/65 hidden items-center justify-center p-4">
     <div class="bg-white w-full max-w-md rounded-2xl p-4 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-black text-base">Zone de recherche</h3>
+        <h3 class="font-black text-base">Ma zone de recherche</h3>
         <button onclick="closeModal('location-modal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
-      <button onclick="useRealGPS(); closeModal('location-modal');" class="w-full bg-gray-900 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2">
+      <button onclick="useRealGPS(); closeModal('location-modal');" class="w-full bg-gray-900 text-white font-bold py-3 rounded-xl text-xs flex items-center justify-center gap-2">
         <i class="fa-solid fa-location-crosshairs text-[#ffcf00]"></i>
-        <span>Utiliser ma position GPS actuelle</span>
+        <span>Activer mon GPS maintenant</span>
       </button>
 
       <div>
-        <label class="block text-xs font-bold text-gray-700 mb-1">Ou choisir une ville de test :</label>
-        <select id="preset-city-select" onchange="selectPresetCity()" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold">
+        <label class="block text-xs font-bold text-gray-700 mb-1">Ou choisir une ville :</label>
+        <select id="city-select" onchange="changePresetCity()" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-semibold">
           <option value="47.4900,3.9083,Avallon">Avallon (89)</option>
           <option value="47.7982,3.5738,Auxerre">Auxerre (89)</option>
           <option value="47.3220,5.0415,Dijon">Dijon (21)</option>
           <option value="48.8566,2.3522,Paris">Paris (75)</option>
           <option value="45.7640,4.8357,Lyon">Lyon (69)</option>
+          <option value="44.8378,-0.5792,Bordeaux">Bordeaux (33)</option>
+          <option value="50.6292,3.0573,Lille">Lille (59)</option>
         </select>
       </div>
 
       <div>
         <div class="flex justify-between text-xs font-bold mb-1">
-          <span>Rayon de recherche</span>
-          <span id="radius-value-label" class="text-[#e3000b]">25 km</span>
+          <span>Rayon autour de moi</span>
+          <span id="radius-label" class="text-[#e3000b]">25 km</span>
         </div>
-        <input type="range" id="radius-slider" min="5" max="50" step="5" value="25" oninput="updateRadiusLabel(this.value)" onchange="fetchRealStores()" class="w-full accent-[#e3000b]" />
+        <input type="range" min="5" max="80" step="5" value="25" oninput="updateRadius(this.value)" onchange="fetchRealStores()" class="w-full accent-[#e3000b]" />
       </div>
     </div>
   </div>
 
-  <!-- MODAL 4 : SCANNER CODE-BARRES -->
-  <div id="scanner-modal" class="fixed inset-0 z-50 bg-black/80 hidden items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl p-4 text-center space-y-3">
-      <h3 class="font-black text-base">Scanner une boîte LEGO</h3>
-      <div class="relative bg-gray-900 rounded-xl h-48 flex flex-col items-center justify-center text-white overflow-hidden">
-        <div class="w-56 h-24 border-2 border-[#ffcf00] rounded-lg relative flex items-center justify-center">
-          <div class="w-full h-0.5 bg-red-500 animate-pulse"></div>
-        </div>
-        <p class="text-[11px] text-gray-300 mt-3">Placez le code-barres EAN devant la caméra</p>
+  <!-- MODAL 5 : PSEUDO CONTRIBUTEUR -->
+  <div id="profile-modal" class="fixed inset-0 z-50 bg-black/65 hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-base">Votre profil chasseur</h3>
+        <button onclick="closeModal('profile-modal')" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="text-xs text-gray-500">Test rapide : simuler le scan d'une boîte</p>
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="simulateBarcode('42143')" class="bg-gray-100 hover:bg-gray-200 py-2 rounded-lg text-xs font-bold">Scan Ferrari 42143</button>
-        <button onclick="simulateBarcode('75375')" class="bg-gray-100 hover:bg-gray-200 py-2 rounded-lg text-xs font-bold">Scan Faucon 75375</button>
-      </div>
-      <button onclick="closeModal('scanner-modal')" class="w-full py-2 text-xs font-bold text-gray-500">Fermer</button>
+      <p class="text-xs text-gray-500">Choisissez le pseudo affiché sous vos photos en rayon :</p>
+      <input type="text" id="username-input" placeholder="Ex: AlexBricks89" class="w-full p-2.5 rounded-xl border border-gray-300 text-sm font-bold" />
+      <button onclick="saveUsername()" class="w-full btn-yellow font-black py-2.5 rounded-xl text-xs">Enregistrer mon pseudo</button>
     </div>
-  </div>
-
-  <!-- MODAL PHOTO EN GRAND (PREUVE) -->
-  <div id="lightbox-modal" onclick="closeModal('lightbox-modal')" class="fixed inset-0 z-50 bg-black/90 hidden items-center justify-center p-4">
-    <img id="lightbox-img" src="" alt="Preuve prix rayon" class="max-w-full max-h-[85vh] rounded-xl shadow-2xl" />
   </div>
 
   <script>
-    // 1. GÉNÉRATEUR D'IMAGES VISUELLES POUR LES SETS LEGO (SVG DATA URI PROPRE ET RAPIDE)
-    function createLegoBoxArt(number, title, theme, accentColor) {
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">
-          <rect width="320" height="240" rx="16" fill="#f8fafc"/>
-          <rect x="12" y="12" width="296" height="216" rx="12" fill="${accentColor}" opacity="0.12"/>
-          <!-- Tenons LEGO décoratifs -->
-          <circle cx="45" cy="36" r="10" fill="${accentColor}" opacity="0.25"/>
-          <circle cx="75" cy="36" r="10" fill="${accentColor}" opacity="0.25"/>
-          <circle cx="105" cy="36" r="10" fill="${accentColor}" opacity="0.25"/>
-          <!-- Badge Set -->
-          <rect x="24" y="24" width="76" height="28" rx="6" fill="#111827"/>
-          <text x="62" y="43" font-family="Arial, sans-serif" font-weight="900" font-size="14" fill="#ffcf00" text-anchor="middle">${number}</text>
-          <!-- Illustration brique centrale -->
-          <g transform="translate(110, 72)">
-            <rect x="15" y="0" width="24" height="10" rx="3" fill="${accentColor}"/>
-            <rect x="61" y="0" width="24" height="10" rx="3" fill="${accentColor}"/>
-            <rect x="0" y="9" width="100" height="52" rx="8" fill="${accentColor}"/>
-            <rect x="6" y="15" width="88" height="12" rx="4" fill="#ffffff" opacity="0.25"/>
-          </g>
-          <text x="160" y="168" font-family="Arial, sans-serif" font-weight="800" font-size="14" fill="#111827" text-anchor="middle">${title.substring(0, 26)}</text>
-          <text x="160" y="190" font-family="Arial, sans-serif" font-weight="700" font-size="11" fill="#6b7280" text-anchor="middle">${theme.toUpperCase()}</text>
-        </svg>
-      `;
-      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    // =========================================================================
+    // CONFIGURATION SUPABASE (OPTIONNEL POUR PARTAGER ENTRE TOUS LES VISITEURS)
+    // Créez un projet gratuit sur supabase.com, créez une table "deals" et
+    // collez vos 2 clés ci-dessous pour activer le mode multi-utilisateurs réel !
+    // =========================================================================
+    const SUPABASE_URL = ""; // Ex: "https://xyzcompany.supabase.co"
+    const SUPABASE_ANON_KEY = ""; // Ex: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+    let supabaseClient = null;
+    if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      document.getElementById("db-mode-badge").textContent = "Base en direct";
+      document.getElementById("db-mode-badge").className = "text-[10px] font-bold px-2 py-1 rounded bg-green-100 text-green-800 shrink-0";
     }
 
-    // Générateur d'image de preuve d'étiquette de démonstration
-    function createDemoReceiptPhoto(storeName, price) {
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="400" height="260" viewBox="0 0 400 260">
-          <rect width="400" height="260" fill="#e5e7eb"/>
-          <rect x="30" y="25" width="340" height="210" rx="10" fill="#ffffff" stroke="#9ca3af" stroke-width="2"/>
-          <rect x="30" y="25" width="340" height="42" rx="8" fill="#ffcf00"/>
-          <text x="50" y="52" font-family="Arial, sans-serif" font-weight="900" font-size="16" fill="#111827">${storeName.substring(0, 28)}</text>
-          <text x="50" y="95" font-family="Arial, sans-serif" font-weight="700" font-size="14" fill="#374151">ÉTIQUETTE RAYON JOUETS</text>
-          <text x="50" y="155" font-family="Arial, sans-serif" font-weight="900" font-size="44" fill="#e3000b">${price.toFixed(2).replace('.', ',')} €</text>
-          <text x="50" y="205" font-family="monospace" font-size="12" fill="#6b7280">PHOTO VÉRIFIÉE PAR LA COMMUNAUTÉ</text>
-        </svg>
-      `;
-      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
-    }
+    // Mini dictionnaire d'aide pour auto-remplir les sets courants (mais tout numéro fonctionne)
+    const knownLegoCatalog = {
+      "75375": { name: "Faucon Millenium (Starship Collection)", rrp: 84.99 },
+      "75192": { name: "Faucon Millenium UCS", rrp: 849.99 },
+      "42143": { name: "Ferrari Daytona SP3", rrp: 449.99 },
+      "42171": { name: "Mercedes-AMG F1 W14 E Performance", rrp: 219.99 },
+      "10305": { name: "Le Château des Chevaliers du Lion", rrp: 399.99 },
+      "10316": { name: "Le Seigneur des Anneaux : Fondcombe", rrp: 499.99 },
+      "76919": { name: "Voiture de course McLaren F1 2023", rrp: 26.99 },
+      "76419": { name: "Le Château et le domaine de Poudlard", rrp: 169.99 },
+      "21333": { name: "Vincent van Gogh - La Nuit étoilée", rrp: 169.99 },
+      "31120": { name: "Le château médiéval", rrp: 99.99 }
+    };
 
-    // 2. CATALOGUE DES SETS LEGO
-    const legoSets = [
-      {
-        number: "75375",
-        title: "Faucon Millenium (Collection Starship)",
-        theme: "Star Wars",
-        pieces: 921,
-        rrp: 84.99,
-        image: createLegoBoxArt("75375", "Faucon Millenium", "Star Wars", "#374151")
-      },
-      {
-        number: "42143",
-        title: "Ferrari Daytona SP3",
-        theme: "Technic",
-        pieces: 3778,
-        rrp: 449.99,
-        image: createLegoBoxArt("42143", "Ferrari Daytona SP3", "Technic", "#dc2626")
-      },
-      {
-        number: "10305",
-        title: "Le Château des Chevaliers du Lion",
-        theme: "Icons",
-        pieces: 4514,
-        rrp: 399.99,
-        image: createLegoBoxArt("10305", "Château Chevaliers du Lion", "Icons", "#d97706")
-      },
-      {
-        number: "76919",
-        title: "Voiture de course McLaren F1 2023",
-        theme: "Speed Champions",
-        pieces: 245,
-        rrp: 26.99,
-        image: createLegoBoxArt("76919", "McLaren Formule 1 2023", "Speed Champions", "#ea580c")
-      },
-      {
-        number: "76419",
-        title: "Le Château et le domaine de Poudlard",
-        theme: "Harry Potter",
-        pieces: 2660,
-        rrp: 169.99,
-        image: createLegoBoxArt("76419", "Château de Poudlard", "Harry Potter", "#1d4ed8")
-      },
-      {
-        number: "75192",
-        title: "Faucon Millenium UCS",
-        theme: "Star Wars",
-        pieces: 7541,
-        rrp: 849.99,
-        image: createLegoBoxArt("75192", "Faucon Millenium UCS", "Star Wars", "#111827")
-      }
-    ];
-
-    // État de l'application
-    let currentLat = 47.4900; // Avallon par défaut
+    // État global
+    let currentLat = 47.4900;
     let currentLon = 3.9083;
     let currentCity = "Avallon";
     let searchRadiusKm = 25;
-    let activeTheme = "Tous";
-    let realNearbyStores = [];
-    let selectedSetNumber = null;
-    let uploadedPhotoBase64 = "";
+    let sortMode = "recent";
+    let realStores = [];
+    let deals = [];
+    let currentPhotoDataUrl = "";
+    let html5QrScanner = null;
+    let scanTargetIsPublishForm = false;
+    let username = localStorage.getItem("brickradar_username") || "Chasseur_" + Math.floor(100 + Math.random() * 900);
 
-    // Offres enregistrées (localStorage pour conserver les ajouts avec photo)
-    let communityOffers = JSON.parse(localStorage.getItem("brickradar_offers_v1")) || [];
+    document.getElementById("header-username").textContent = username;
+    document.getElementById("username-input").value = username;
 
-    // Calcul distance Haversine (en km)
+    // Génère une image officielle stylisée si on affiche la boîte
+    function getSetBadgeImage(setNumber, setName) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+          <rect width="160" height="160" rx="16" fill="#111827"/>
+          <rect x="8" y="8" width="144" height="144" rx="12" fill="#1f2937"/>
+          <rect x="24" y="22" width="112" height="32" rx="6" fill="#ffcf00"/>
+          <text x="80" y="44" font-family="Arial, sans-serif" font-weight="900" font-size="18" fill="#111827" text-anchor="middle">#${setNumber}</text>
+          <text x="80" y="85" font-family="Arial, sans-serif" font-weight="700" font-size="12" fill="#f9fafb" text-anchor="middle">${(setName || "Set LEGO").substring(0, 18)}</text>
+          <text x="80" y="130" font-family="Arial, sans-serif" font-weight="800" font-size="10" fill="#9ca3af" text-anchor="middle">BOÎTE LEGO</text>
+        </svg>
+      `;
+      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    }
+
+    function createInitialDemoPhoto(storeName, price) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300">
+          <rect width="480" height="300" fill="#e5e7eb"/>
+          <rect x="30" y="25" width="420" height="250" rx="14" fill="#ffffff" stroke="#9ca3af" stroke-width="2"/>
+          <rect x="30" y="25" width="420" height="50" rx="10" fill="#ffcf00"/>
+          <text x="50" y="57" font-family="Arial, sans-serif" font-weight="900" font-size="18" fill="#111827">${storeName.substring(0, 30)}</text>
+          <text x="50" y="110" font-family="Arial, sans-serif" font-weight="700" font-size="15" fill="#4b5563">ÉTIQUETTE PRIX EN RAYON</text>
+          <text x="50" y="180" font-family="Arial, sans-serif" font-weight="900" font-size="56" fill="#e3000b">${Number(price).toFixed(2).replace('.', ',')} €</text>
+          <text x="50" y="240" font-family="monospace" font-size="13" fill="#6b7280">PHOTO PRISE PAR LA COMMUNAUTÉ</text>
+        </svg>
+      `;
+      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    }
+
+    // =========================================================================
+    // CHARGEMENT ET SAUVEGARDE DES ANNONCES (SUPABASE OU LOCALSTORAGE)
+    // =========================================================================
+    async function loadDeals() {
+      if (supabaseClient) {
+        const { data, error } = await supabaseClient
+          .from("deals")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (!error && data) {
+          deals = data;
+          renderFeed();
+          return;
+        }
+      }
+
+      const saved = localStorage.getItem("brickradar_participative_v1");
+      if (saved) {
+        deals = JSON.parse(saved);
+      } else if (realStores.length > 0) {
+        // 2 exemples de départ sur les vrais magasins détectés
+        deals = [
+          {
+            id: "init-1",
+            set_number: "75375",
+            set_name: "Faucon Millenium (Starship Collection)",
+            rrp: 84.99,
+            price: 62.90,
+            store_name: realStores[0].name,
+            lat: realStores[0].lat,
+            lon: realStores[0].lon,
+            condition: "direct",
+            photo_url: createInitialDemoPhoto(realStores[0].name, 62.90),
+            author: "Marc_AFOL",
+            created_at: new Date(Date.now() - 3600 * 1000 * 2).toISOString(),
+            likes: 4,
+            sold_out_reports: 0
+          },
+          {
+            id: "init-2",
+            set_number: "76919",
+            set_name: "Voiture de course McLaren F1 2023",
+            rrp: 26.99,
+            price: 19.99,
+            store_name: realStores[Math.min(1, realStores.length - 1)].name,
+            lat: realStores[Math.min(1, realStores.length - 1)].lat,
+            lon: realStores[Math.min(1, realStores.length - 1)].lon,
+            condition: "fidelite",
+            photo_url: createInitialDemoPhoto(realStores[Math.min(1, realStores.length - 1)].name, 19.99),
+            author: "SophieBricks",
+            created_at: new Date(Date.now() - 3600 * 1000 * 6).toISOString(),
+            likes: 2,
+            sold_out_reports: 0
+          }
+        ];
+        saveDealsLocally();
+      }
+      renderFeed();
+    }
+
+    function saveDealsLocally() {
+      localStorage.setItem("brickradar_participative_v1", JSON.stringify(deals));
+    }
+
+    // =========================================================================
+    // VRAIS MAGASINS AUTOUR DE L'UTILISATEUR (API OVERPASS / OPENSTREETMAP)
+    // =========================================================================
     function getDistanceKm(lat1, lon1, lat2, lon2) {
+      if (!lat2 || !lon2) return 0;
       const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      const a = Math.sin(dLat / 2) ** 2 +
                 Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+                Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
     }
 
-    // 3. RÉCUPÉRATION DES VRAIS MAGASINS VIA OPENSTREETMAP (API OVERPASS)
     async function fetchRealStores() {
       const radiusMeters = searchRadiusKm * 1000;
       document.getElementById("stores-count-text").textContent = "Recherche des vrais magasins...";
       document.getElementById("current-city-label").textContent = `${currentCity} (${searchRadiusKm} km)`;
 
-      // Requête Overpass : supermarchés, hypermarchés, magasins de jouets, grands magasins
       const query = `
         [out:json][timeout:15];
         (
@@ -432,197 +477,189 @@
       `;
 
       try {
-        const response = await fetch("https://overpass-api.de/api/interpreter", {
-          method: "POST",
-          body: query
-        });
-        const data = await response.json();
-
+        const res = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: query });
+        const data = await res.json();
         const seen = new Set();
-        realNearbyStores = data.elements
+
+        realStores = data.elements
           .map(el => {
             const name = el.tags?.name || el.tags?.brand;
             if (!name) return null;
             const lat = el.lat || el.center?.lat;
             const lon = el.lon || el.center?.lon;
             const city = el.tags?.["addr:city"] || "";
-            const dist = getDistanceKm(currentLat, currentLon, lat, lon);
             const fullName = city && !name.toLowerCase().includes(city.toLowerCase()) ? `${name} (${city})` : name;
             return {
-              id: el.id.toString(),
+              id: String(el.id),
               name: fullName,
-              rawName: name,
-              city: city || currentCity,
               lat,
               lon,
-              distance: Math.round(dist * 10) / 10
+              distance: getDistanceKm(currentLat, currentLon, lat, lon)
             };
           })
           .filter(s => {
             if (!s) return false;
-            const key = s.name.toLowerCase();
-            if (seen.has(key)) return false;
-            seen.add(key);
+            const k = s.name.toLowerCase();
+            if (seen.has(k)) return false;
+            seen.add(k);
             return true;
           })
           .sort((a, b) => a.distance - b.distance);
 
-        document.getElementById("stores-count-text").textContent = `${realNearbyStores.length} vrais magasins détectés`;
-        document.getElementById("stores-subtext").textContent = realNearbyStores.slice(0, 3).map(s => s.name).join(" • ") || "Aucun magasin trouvé dans ce rayon";
+        document.getElementById("stores-count-text").textContent = `${realStores.length} vrais magasins autour de ${currentCity}`;
+        document.getElementById("stores-subtext").textContent = realStores.slice(0, 3).map(s => s.name).join(" • ") || "Aucun magasin détecté";
 
-        seedInitialDemoOffersIfEmpty();
-        populateReportFormSelects();
-        renderSets();
-      } catch (err) {
-        document.getElementById("stores-count-text").textContent = "Erreur réseau OpenStreetMap";
-        document.getElementById("stores-subtext").textContent = "Vérifiez votre connexion internet";
+        populateStoreDropdown();
+        await loadDeals();
+      } catch (e) {
+        document.getElementById("stores-count-text").textContent = "Mode hors-ligne / Erreur carte";
+        await loadDeals();
       }
     }
 
-    // Ajoute 2 exemples réalistes sur les vrais magasins détectés au tout premier lancement
-    function seedInitialDemoOffersIfEmpty() {
-      if (communityOffers.length === 0 && realNearbyStores.length >= 2) {
-        const s1 = realNearbyStores[0];
-        const s2 = realNearbyStores[1];
-        communityOffers = [
-          {
-            id: "demo-1",
-            setNumber: "75375",
-            storeId: s1.id,
-            storeName: s1.name,
-            distance: s1.distance,
-            price: 64.90,
-            promoType: "direct",
-            photo: createDemoReceiptPhoto(s1.name, 64.90),
-            author: "Thomas_AFOL",
-            date: "Il y a 2h",
-            votes: 5
-          },
-          {
-            id: "demo-2",
-            setNumber: "76919",
-            storeId: s2.id,
-            storeName: s2.name,
-            distance: s2.distance,
-            price: 19.99,
-            promoType: "fidelite",
-            photo: createDemoReceiptPhoto(s2.name, 19.99),
-            author: "ClaraBricks",
-            date: "Hier",
-            votes: 3
-          }
-        ];
-        localStorage.setItem("brickradar_offers_v1", JSON.stringify(communityOffers));
-      }
-    }
-
-    // GPS Réel du téléphone / ordinateur
     function useRealGPS() {
       if (!navigator.geolocation) {
-        alert("La géolocalisation n'est pas supportée par votre navigateur.");
+        alert("Géolocalisation non disponible sur cet appareil.");
         return;
       }
-      document.getElementById("stores-count-text").textContent = "Acquisition GPS en cours...";
+      document.getElementById("stores-count-text").textContent = "Localisation GPS en cours...";
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
+        async pos => {
           currentLat = pos.coords.latitude;
           currentLon = pos.coords.longitude;
           try {
-            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${currentLat}&lon=${currentLon}`);
-            const geo = await res.json();
-            currentCity = geo.address?.city || geo.address?.town || geo.address?.village || "Ma position";
+            const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${currentLat}&lon=${currentLon}`);
+            const j = await r.json();
+            currentCity = j.address?.city || j.address?.town || j.address?.village || "Ma position";
           } catch {
             currentCity = "Position GPS";
           }
           fetchRealStores();
         },
-        () => {
-          alert("Impossible d'accéder au GPS. Vérifiez les autorisations de localisation.");
-        }
+        () => alert("Autorisez le GPS dans votre navigateur pour trouver les magasins autour de vous.")
       );
     }
 
-    function selectPresetCity() {
-      const val = document.getElementById("preset-city-select").value.split(",");
-      currentLat = parseFloat(val[0]);
-      currentLon = parseFloat(val[1]);
-      currentCity = val[2];
+    function changePresetCity() {
+      const [lat, lon, city] = document.getElementById("city-select").value.split(",");
+      currentLat = parseFloat(lat);
+      currentLon = parseFloat(lon);
+      currentCity = city;
       fetchRealStores();
     }
 
-    function updateRadiusLabel(val) {
+    function updateRadius(val) {
       searchRadiusKm = parseInt(val, 10);
-      document.getElementById("radius-value-label").textContent = `${val} km`;
+      document.getElementById("radius-label").textContent = `${val} km`;
     }
 
-    // 4. AFFICHAGE DES SETS LEGO
-    function setThemeFilter(theme, btn) {
-      activeTheme = theme;
-      document.querySelectorAll(".theme-pill").forEach(el => {
-        el.classList.remove("bg-gray-900", "text-white");
-        el.classList.add("bg-white", "text-gray-700", "border", "border-gray-200");
+    // =========================================================================
+    // AFFICHAGE DU FLUX PARTICIPATIF
+    // =========================================================================
+    function formatTimeAgo(isoDate) {
+      const diffMin = Math.max(1, Math.floor((Date.now() - new Date(isoDate).getTime()) / 60000));
+      if (diffMin < 60) return `Il y a ${diffMin} min`;
+      const diffH = Math.floor(diffMin / 60);
+      if (diffH < 24) return `Il y a ${diffH} h`;
+      return `Il y a ${Math.floor(diffH / 24)} j`;
+    }
+
+    function setSortMode(mode, btn) {
+      sortMode = mode;
+      document.querySelectorAll(".sort-pill").forEach(b => {
+        b.className = "sort-pill bg-white text-gray-700 border border-gray-200 px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0";
       });
-      btn.classList.remove("bg-white", "text-gray-700", "border", "border-gray-200");
-      btn.classList.add("bg-gray-900", "text-white");
-      renderSets();
+      btn.className = "sort-pill bg-gray-900 text-white px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0";
+      renderFeed();
     }
 
-    function renderSets() {
-      const query = document.getElementById("search-input").value.toLowerCase().trim();
-      const container = document.getElementById("sets-container");
+    function renderFeed() {
+      const q = document.getElementById("search-input").value.toLowerCase().trim();
+      const container = document.getElementById("feed-container");
       container.innerHTML = "";
 
-      const filtered = legoSets.filter(set => {
-        const matchesTheme = activeTheme === "Tous" || set.theme === activeTheme;
-        const matchesQuery = !query || set.number.includes(query) || set.title.toLowerCase().includes(query);
-        return matchesTheme && matchesQuery;
+      let list = deals.map(d => {
+        const dist = getDistanceKm(currentLat, currentLon, d.lat, d.lon);
+        const discount = d.rrp && d.rrp > d.price ? Math.round((1 - d.price / d.rrp) * 100) : 0;
+        return { ...d, distance: dist, discount };
       });
 
-      filtered.forEach(set => {
-        const offers = communityOffers
-          .filter(o => o.setNumber === set.number)
-          .sort((a, b) => a.price - b.price);
+      if (q) {
+        list = list.filter(d =>
+          d.set_number.toLowerCase().includes(q) ||
+          d.set_name.toLowerCase().includes(q) ||
+          d.store_name.toLowerCase().includes(q)
+        );
+      }
 
-        const bestOffer = offers[0];
-        const discount = bestOffer ? Math.round((1 - bestOffer.price / set.rrp) * 100) : 0;
+      if (sortMode === "discount") {
+        list.sort((a, b) => b.discount - a.discount);
+      } else if (sortMode === "nearby") {
+        list.sort((a, b) => a.distance - b.distance);
+      } else {
+        list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      }
 
-        const card = document.createElement("div");
-        card.onclick = () => openSetDetail(set.number);
-        card.className = "bg-white rounded-2xl p-3.5 border border-gray-200 lego-shadow flex gap-3.5 cursor-pointer hover:border-gray-300 transition";
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-gray-200 space-y-2">
+            <i class="fa-solid fa-box-open text-3xl text-gray-300"></i>
+            <p class="font-black text-sm text-gray-800">Aucun LEGO trouvé pour cette recherche</p>
+            <p class="text-xs text-gray-500">Vous êtes en magasin ? Cliquez sur le bouton jaune ci-dessous pour publier le premier prix avec photo !</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.forEach(deal => {
+        const isSoldOut = (deal.sold_out_reports || 0) >= 3;
+        const condLabels = {
+          direct: { text: "En stock", cls: "bg-gray-100 text-gray-700" },
+          fidelite: { text: "Carte fidélité", cls: "bg-blue-100 text-blue-800" },
+          destockage: { text: "Déstockage", cls: "bg-orange-100 text-orange-800" },
+          dernier: { text: "Dernière boîte !", cls: "bg-red-100 text-red-800" }
+        };
+        const cond = condLabels[deal.condition] || condLabels.direct;
+
+        const card = document.createElement("article");
+        card.onclick = () => openDealDetail(deal.id);
+        card.className = `bg-white rounded-2xl overflow-hidden border border-gray-200 lego-card cursor-pointer transition ${isSoldOut ? "opacity-60" : ""}`;
 
         card.innerHTML = `
-          <img src="${set.image}" alt="${set.title}" class="w-24 h-24 object-contain bg-gray-50 rounded-xl p-1 border border-gray-100 shrink-0" />
-          <div class="flex-1 min-w-0 flex flex-col justify-between">
-            <div>
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-gray-100 text-gray-700">${set.theme} • #${set.number}</span>
-                ${bestOffer && discount > 0 ? `<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-green-100 text-green-800">-${discount}%</span>` : ""}
-              </div>
-              <h2 class="font-extrabold text-sm text-gray-900 mt-1 line-clamp-2 leading-snug">${set.title}</h2>
+          <!-- Photo prise en rayon par le contributeur -->
+          <div class="relative h-44 bg-gray-100 overflow-hidden">
+            <img src="${deal.photo_url}" alt="Photo rayon ${deal.set_name}" class="w-full h-full object-cover" />
+            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+              <span class="bg-gray-900/90 text-[#ffcf00] font-black text-xs px-2.5 py-1 rounded-lg shadow">
+                #${deal.set_number}
+              </span>
+              ${deal.discount > 0 ? `<span class="bg-green-600 text-white font-black text-xs px-2.5 py-1 rounded-lg shadow">-${deal.discount}%</span>` : ""}
+            </div>
+            <div class="absolute bottom-2.5 right-2.5 bg-white/95 backdrop-blur px-3 py-1 rounded-xl shadow text-right">
+              ${deal.rrp ? `<span class="text-[10px] text-gray-400 line-through block leading-none">${Number(deal.rrp).toFixed(2).replace('.', ',')} €</span>` : ""}
+              <span class="text-lg font-black text-[#e3000b] leading-tight">${Number(deal.price).toFixed(2).replace('.', ',')} €</span>
+            </div>
+            ${isSoldOut ? `<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="bg-red-600 text-white font-black text-xs px-3 py-1.5 rounded-full uppercase">Signalé en rupture</span></div>` : ""}
+          </div>
+
+          <!-- Infos magasin & contributeur -->
+          <div class="p-3.5 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <h2 class="font-black text-sm text-gray-900 leading-snug">${deal.set_name}</h2>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${cond.cls}">${cond.text}</span>
             </div>
 
-            <div class="mt-2 pt-2 border-t border-gray-100 flex items-end justify-between">
-              ${
-                bestOffer
-                  ? `<div>
-                      <p class="text-[11px] font-bold text-gray-600 truncate max-w-[165px]">
-                        <i class="fa-solid fa-store text-[#e3000b] mr-1"></i>${bestOffer.storeName}
-                      </p>
-                      <p class="text-[10px] text-gray-400">${offers.length} signalement(s) avec photo</p>
-                    </div>
-                    <div class="text-right">
-                      <span class="text-[10px] text-gray-400 line-through block">${set.rrp.toFixed(2).replace('.', ',')} €</span>
-                      <span class="text-base font-black text-green-700">${bestOffer.price.toFixed(2).replace('.', ',')} €</span>
-                    </div>`
-                  : `<div>
-                      <p class="text-xs font-semibold text-gray-500">Aucun prix signalé</p>
-                      <p class="text-[10px] text-[#e3000b] font-bold">Soyez le 1er à prendre une photo !</p>
-                    </div>
-                    <div class="text-right">
-                      <span class="text-[10px] text-gray-400 block">Prix LEGO</span>
-                      <span class="text-sm font-black text-gray-800">${set.rrp.toFixed(2).replace('.', ',')} €</span>
-                    </div>`
-              }
+            <div class="flex items-center justify-between text-xs text-gray-600 pt-1 border-t border-gray-100">
+              <p class="font-bold truncate max-w-[68%]">
+                <i class="fa-solid fa-location-dot text-[#e3000b] mr-1"></i>${deal.store_name}
+                ${deal.distance ? `<span class="text-gray-400 font-normal">(${deal.distance} km)</span>` : ""}
+              </p>
+              <span class="text-[11px] text-gray-400 shrink-0">${formatTimeAgo(deal.created_at)}</span>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-gray-500 pt-1">
+              <span>Publié par <strong class="text-gray-800">${deal.author}</strong></span>
+              <span class="font-bold text-green-700"><i class="fa-solid fa-thumbs-up mr-1"></i>${deal.likes || 0} confirmation(s)</span>
             </div>
           </div>
         `;
@@ -630,200 +667,245 @@
       });
     }
 
-    // 5. DÉTAIL D'UN SET + PREUVES PHOTOS
-    function openSetDetail(setNumber) {
-      selectedSetNumber = setNumber;
-      const set = legoSets.find(s => s.number === setNumber);
-      const offers = communityOffers
-        .filter(o => o.setNumber === setNumber)
-        .sort((a, b) => a.price - b.price);
+    // =========================================================================
+    // PUBLICATION PARTICIPATIVE AVEC PHOTO OBLIGATOIRE
+    // =========================================================================
+    function populateStoreDropdown() {
+      const sel = document.getElementById("pub-store-select");
+      let opts = realStores.map(s => `<option value="${s.id}">${s.name} (${s.distance} km)</option>`).join("");
+      opts += `<option value="OTHER">+ Autre magasin (saisir manuellement)</option>`;
+      sel.innerHTML = opts;
+      toggleCustomStoreInput(sel.value);
+    }
 
-      document.getElementById("modal-set-theme").textContent = set.theme;
-      document.getElementById("modal-set-title").textContent = set.title;
-      document.getElementById("modal-set-img").src = set.image;
-      document.getElementById("modal-set-number").textContent = set.number;
-      document.getElementById("modal-set-rrp").textContent = `${set.rrp.toFixed(2).replace('.', ',')} €`;
-
-      if (offers.length > 0) {
-        const best = offers[0];
-        const disc = Math.round((1 - best.price / set.rrp) * 100);
-        document.getElementById("modal-best-deal").textContent = `Meilleur prix : ${best.price.toFixed(2).replace('.', ',')} € (${disc > 0 ? '-' + disc + '%' : 'Prix standard'})`;
+    function toggleCustomStoreInput(val) {
+      const input = document.getElementById("pub-custom-store");
+      if (val === "OTHER") {
+        input.classList.remove("hidden");
+        input.required = true;
       } else {
-        document.getElementById("modal-best-deal").textContent = "Aucun prix signalé autour de vous pour le moment";
-      }
-
-      const offersContainer = document.getElementById("modal-offers-list");
-      offersContainer.innerHTML = "";
-
-      if (offers.length === 0) {
-        offersContainer.innerHTML = `
-          <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-3 text-center">
-            <p class="text-xs font-bold text-yellow-900">Vous êtes dans un magasin ?</p>
-            <p class="text-[11px] text-yellow-800 mt-0.5">Prenez l'étiquette en photo pour aider les autres fans !</p>
-          </div>
-        `;
-      } else {
-        offers.forEach((offer, idx) => {
-          const promoBadge = offer.promoType === "fidelite"
-            ? `<span class="text-[10px] bg-blue-100 text-blue-800 font-bold px-1.5 py-0.5 rounded">Carte fidélité</span>`
-            : offer.promoType === "destockage"
-            ? `<span class="text-[10px] bg-orange-100 text-orange-800 font-bold px-1.5 py-0.5 rounded">Déstockage</span>`
-            : "";
-
-          const item = document.createElement("div");
-          item.className = `p-3 rounded-xl border ${idx === 0 ? "border-green-500 bg-green-50/40" : "border-gray-200 bg-white"} flex items-center justify-between gap-3`;
-          item.innerHTML = `
-            <div class="flex items-center gap-3 min-w-0">
-              <!-- Miniature cliquable de la photo prise en rayon -->
-              <button onclick="openLightbox('${offer.photo}')" class="relative w-14 h-14 rounded-lg overflow-hidden border border-gray-300 shrink-0 group">
-                <img src="${offer.photo}" alt="Preuve prix" class="w-full h-full object-cover" />
-                <span class="absolute bottom-0 inset-x-0 bg-black/70 text-white text-[9px] text-center py-0.5 font-bold">
-                  <i class="fa-solid fa-magnifying-glass-plus"></i> Voir
-                </span>
-              </button>
-              <div class="min-w-0">
-                <p class="font-black text-xs text-gray-900 truncate">${offer.storeName}</p>
-                <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                  <span class="text-[11px] text-gray-500 font-semibold">${offer.distance} km</span>
-                  ${promoBadge}
-                </div>
-                <p class="text-[10px] text-gray-400 mt-0.5">Par ${offer.author} • ${offer.date}</p>
-              </div>
-            </div>
-
-            <div class="text-right shrink-0">
-              <p class="text-base font-black text-green-700">${offer.price.toFixed(2).replace('.', ',')} €</p>
-              <button onclick="confirmOffer('${offer.id}')" class="mt-1 text-[10px] font-bold bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded-md">
-                <i class="fa-solid fa-thumbs-up text-green-600"></i> Dispo (${offer.votes})
-              </button>
-            </div>
-          `;
-          offersContainer.appendChild(item);
-        });
-      }
-
-      // Afficher les autres vrais magasins autour qui n'ont pas encore de prix pour ce set
-      const usedStoreIds = new Set(offers.map(o => o.storeId));
-      const emptyStores = realNearbyStores.filter(s => !usedStoreIds.has(s.id)).slice(0, 5);
-      const emptyStoresDiv = document.getElementById("modal-nearby-empty-stores");
-      emptyStoresDiv.innerHTML = emptyStores.map(s => `
-        <div class="flex items-center justify-between py-1 px-2 bg-gray-50 rounded-lg">
-          <span class="font-medium truncate">${s.name}</span>
-          <span class="text-gray-400 shrink-0 ml-2">${s.distance} km</span>
-        </div>
-      `).join("") || "<p class='text-gray-400'>Tous les magasins proches ont un prix !</p>";
-
-      openModal("set-detail-modal");
-    }
-
-    function confirmOffer(offerId) {
-      const offer = communityOffers.find(o => o.id === offerId);
-      if (offer) {
-        offer.votes += 1;
-        localStorage.setItem("brickradar_offers_v1", JSON.stringify(communityOffers));
-        openSetDetail(offer.setNumber);
+        input.classList.add("hidden");
+        input.required = false;
       }
     }
 
-    // 6. FORMULAIRE DE SIGNALEMENT AVEC PHOTO OBLIGATOIRE
-    function populateReportFormSelects() {
-      const setSelect = document.getElementById("report-set-select");
-      setSelect.innerHTML = legoSets.map(s => `<option value="${s.number}">#${s.number} — ${s.title}</option>`).join("");
-
-      const storeSelect = document.getElementById("report-store-select");
-      if (realNearbyStores.length > 0) {
-        storeSelect.innerHTML = realNearbyStores.map(s => `<option value="${s.id}">${s.name} (${s.distance} km)</option>`).join("");
-      } else {
-        storeSelect.innerHTML = `<option value="custom">Magasin local (${currentCity})</option>`;
+    function autoFillSetInfo(num) {
+      const clean = num.trim();
+      if (knownLegoCatalog[clean]) {
+        document.getElementById("pub-set-name").value = knownLegoCatalog[clean].name;
+        document.getElementById("pub-set-rrp").value = knownLegoCatalog[clean].rrp;
       }
     }
 
-    function openReportModal() {
-      uploadedPhotoBase64 = "";
-      document.getElementById("photo-preview").classList.add("hidden");
-      document.getElementById("photo-placeholder").classList.remove("hidden");
-      document.getElementById("report-price").value = "";
-      if (selectedSetNumber) {
-        document.getElementById("report-set-select").value = selectedSetNumber;
-      }
-      openModal("report-modal");
+    function openPublishModal(prefillSetNumber = "") {
+      currentPhotoDataUrl = "";
+      document.getElementById("pub-photo-preview").classList.add("hidden");
+      document.getElementById("pub-photo-placeholder").classList.remove("hidden");
+      document.getElementById("pub-price").value = "";
+      document.getElementById("pub-set-number").value = prefillSetNumber;
+      if (prefillSetNumber) autoFillSetInfo(prefillSetNumber);
+      openModal("publish-modal");
     }
 
-    function openReportModalForCurrentSet() {
-      closeModal("set-detail-modal");
-      openReportModal();
-    }
-
-    // Compression et lecture de la photo prise par l'utilisateur
-    function handlePhotoUpload(event) {
+    function processPhotoFile(event) {
       const file = event.target.files[0];
       if (!file) return;
-
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = e => {
         const img = new Image();
-        img.onload = function() {
-          // Redimensionner pour ne pas saturer le stockage
+        img.onload = () => {
           const canvas = document.createElement("canvas");
-          const maxW = 600;
-          const scale = Math.min(1, maxW / img.width);
+          const maxWidth = 800;
+          const scale = Math.min(1, maxWidth / img.width);
           canvas.width = img.width * scale;
           canvas.height = img.height * scale;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          currentPhotoDataUrl = canvas.toDataURL("image/jpeg", 0.78);
 
-          uploadedPhotoBase64 = canvas.toDataURL("image/jpeg", 0.75);
-          const preview = document.getElementById("photo-preview");
-          preview.src = uploadedPhotoBase64;
-          preview.classList.remove("hidden");
-          document.getElementById("photo-placeholder").classList.add("hidden");
+          const prev = document.getElementById("pub-photo-preview");
+          prev.src = currentPhotoDataUrl;
+          prev.classList.remove("hidden");
+          document.getElementById("pub-photo-placeholder").classList.add("hidden");
         };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
     }
 
-    function submitPriceReport(event) {
+    async function handlePublishSubmit(event) {
       event.preventDefault();
-      if (!uploadedPhotoBase64) {
-        alert("La photo de l'étiquette en magasin est obligatoire !");
+      if (!currentPhotoDataUrl) {
+        alert("Vous devez obligatoirement prendre ou sélectionner une photo de l'étiquette en magasin.");
         return;
       }
 
-      const setNumber = document.getElementById("report-set-select").value;
-      const storeId = document.getElementById("report-store-select").value;
-      const price = parseFloat(document.getElementById("report-price").value);
-      const promoType = document.getElementById("report-promo-type").value;
+      const setNumber = document.getElementById("pub-set-number").value.trim();
+      const setName = document.getElementById("pub-set-name").value.trim();
+      const rrpVal = parseFloat(document.getElementById("pub-set-rrp").value) || null;
+      const priceVal = parseFloat(document.getElementById("pub-price").value);
+      const condition = document.getElementById("pub-condition").value;
+      const storeVal = document.getElementById("pub-store-select").value;
 
-      const storeObj = realNearbyStores.find(s => s.id === storeId) || {
-        id: "custom",
-        name: `Magasin à ${currentCity}`,
-        distance: 1.0
+      let storeName = "";
+      let lat = currentLat;
+      let lon = currentLon;
+
+      if (storeVal === "OTHER") {
+        storeName = document.getElementById("pub-custom-store").value.trim();
+      } else {
+        const st = realStores.find(s => s.id === storeVal);
+        storeName = st ? st.name : currentCity;
+        lat = st ? st.lat : currentLat;
+        lon = st ? st.lon : currentLon;
+      }
+
+      const newDeal = {
+        id: "deal-" + Date.now(),
+        set_number: setNumber,
+        set_name: setName,
+        rrp: rrpVal,
+        price: priceVal,
+        store_name: storeName,
+        lat,
+        lon,
+        condition,
+        photo_url: currentPhotoDataUrl,
+        author: username,
+        created_at: new Date().toISOString(),
+        likes: 1,
+        sold_out_reports: 0
       };
 
-      const newOffer = {
-        id: "offer-" + Date.now(),
-        setNumber,
-        storeId: storeObj.id,
-        storeName: storeObj.name,
-        distance: storeObj.distance,
-        price,
-        promoType,
-        photo: uploadedPhotoBase64,
-        author: "Vous",
-        date: "À l'instant",
-        votes: 1
-      };
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from("deals").insert([newDeal]);
+        if (error) {
+          alert("Erreur lors de l'envoi vers la base de données : " + error.message);
+          return;
+        }
+        await loadDeals();
+      } else {
+        deals.unshift(newDeal);
+        saveDealsLocally();
+        renderFeed();
+      }
 
-      communityOffers.unshift(newOffer);
-      localStorage.setItem("brickradar_offers_v1", JSON.stringify(communityOffers));
-
-      closeModal("report-modal");
-      renderSets();
-      openSetDetail(setNumber);
+      closeModal("publish-modal");
     }
 
-    // Utilitaires Modales & Scanner
+    // =========================================================================
+    // DÉTAIL D'UNE ANNONCE + CONFIRMATION / RUPTURE DE STOCK
+    // =========================================================================
+    function openDealDetail(dealId) {
+      const d = deals.find(item => item.id === dealId);
+      if (!d) return;
+
+      document.getElementById("det-set-num").textContent = `#${d.set_number}`;
+      document.getElementById("det-set-name").textContent = d.set_name;
+
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.store_name)}`;
+
+      document.getElementById("detail-content").innerHTML = `
+        <img src="${d.photo_url}" alt="Preuve en magasin" class="w-full max-h-72 object-contain bg-gray-900 rounded-xl" />
+
+        <div class="flex items-center justify-between bg-gray-50 p-3 rounded-xl border border-gray-200">
+          <div>
+            <p class="text-xs text-gray-500">Prix constaté en rayon</p>
+            <p class="text-2xl font-black text-[#e3000b]">${Number(d.price).toFixed(2).replace('.', ',')} €</p>
+            ${d.rrp ? `<p class="text-xs text-gray-400">Prix officiel LEGO : <span class="line-through">${Number(d.rrp).toFixed(2).replace('.', ',')} €</span></p>` : ""}
+          </div>
+          <a href="${mapsUrl}" target="_blank" rel="noopener" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5">
+            <i class="fa-solid fa-diamond-turn-right"></i>
+            <span>Y aller</span>
+          </a>
+        </div>
+
+        <div class="text-xs text-gray-600 space-y-1">
+          <p><i class="fa-solid fa-store text-gray-400 w-4"></i> <strong>Magasin :</strong> ${d.store_name}</p>
+          <p><i class="fa-solid fa-user text-gray-400 w-4"></i> <strong>Signalé par :</strong> ${d.author} (${formatTimeAgo(d.created_at)})</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button onclick="voteDeal('${d.id}', 'like')" class="bg-green-100 hover:bg-green-200 text-green-900 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-thumbs-up"></i>
+            <span>Toujours dispo (${d.likes || 0})</span>
+          </button>
+          <button onclick="voteDeal('${d.id}', 'soldout')" class="bg-red-100 hover:bg-red-200 text-red-900 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Rupture (${d.sold_out_reports || 0}/3)</span>
+          </button>
+        </div>
+      `;
+
+      openModal("detail-modal");
+    }
+
+    async function voteDeal(dealId, type) {
+      const d = deals.find(item => item.id === dealId);
+      if (!d) return;
+
+      if (type === "like") d.likes = (d.likes || 0) + 1;
+      if (type === "soldout") d.sold_out_reports = (d.sold_out_reports || 0) + 1;
+
+      if (supabaseClient) {
+        await supabaseClient
+          .from("deals")
+          .update({ likes: d.likes, sold_out_reports: d.sold_out_reports })
+          .eq("id", dealId);
+      } else {
+        saveDealsLocally();
+      }
+
+      renderFeed();
+      openDealDetail(dealId);
+    }
+
+    // =========================================================================
+    // SCANNER DE CODE-BARRES CAMÉRA RÉEL (HTML5-QRCODE)
+    // =========================================================================
+    function startBarcodeScanner(forPublishForm = false) {
+      scanTargetIsPublishForm = forPublishForm;
+      openModal("scanner-modal");
+
+      html5QrScanner = new Html5Qrcode("qr-reader");
+      html5QrScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 120 } },
+        (decodedText) => {
+          stopBarcodeScanner();
+          if (scanTargetIsPublishForm) {
+            document.getElementById("pub-set-number").value = decodedText;
+            autoFillSetInfo(decodedText);
+          } else {
+            document.getElementById("search-input").value = decodedText;
+            renderFeed();
+          }
+        },
+        () => {}
+      ).catch(() => {
+        stopBarcodeScanner();
+        alert("Impossible d'ouvrir la caméra (vérifiez que le site est en HTTPS et autorisé).");
+      });
+    }
+
+    function stopBarcodeScanner() {
+      if (html5QrScanner) {
+        html5QrScanner.stop().catch(() => {});
+        html5QrScanner = null;
+      }
+      closeModal("scanner-modal");
+    }
+
+    // Utilitaires modales & profil
+    function saveUsername() {
+      const val = document.getElementById("username-input").value.trim();
+      if (val) {
+        username = val;
+        localStorage.setItem("brickradar_username", username);
+        document.getElementById("header-username").textContent = username;
+      }
+      closeModal("profile-modal");
+    }
+
     function openModal(id) {
       const el = document.getElementById(id);
       el.classList.remove("hidden");
@@ -836,25 +918,7 @@
       el.classList.remove("flex");
     }
 
-    function openLightbox(src) {
-      document.getElementById("lightbox-img").src = src;
-      openModal("lightbox-modal");
-    }
-
-    function openLocationModal() {
-      openModal("location-modal");
-    }
-
-    function openScannerModal() {
-      openModal("scanner-modal");
-    }
-
-    function simulateBarcode(setNum) {
-      closeModal("scanner-modal");
-      openSetDetail(setNum);
-    }
-
-    // Initialisation au chargement
+    // Démarrage
     fetchRealStores();
   </script>
 </body>
